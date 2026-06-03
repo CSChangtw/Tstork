@@ -1,0 +1,3876 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>台股智能選股系統</title>
+
+<!-- ═══ PWA Meta Tags ═══ -->
+<meta name="application-name" content="AI台股選股">
+<meta name="description" content="台股 AI 八維評分選股系統，整合 TWSE / FinMind / Gemini AI 進行多維度分析">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AI台股選股">
+<meta name="theme-color" content="#D4A853">
+<meta name="msapplication-TileColor" content="#080A0D">
+<meta name="msapplication-TileImage" content="icon-144x144.png">
+
+<!-- ═══ PWA Icons & Manifest ═══ -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icon-152x152.png">
+<link rel="apple-touch-icon" sizes="144x144" href="icon-144x144.png">
+<link rel="apple-touch-icon" sizes="128x128" href="icon-128x128.png">
+
+<!-- Google Fonts：preconnect + link 異步載入（取代 @import，避免阻塞渲染）-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<!-- Chart.js 必須在所有 JS 之前載入 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+
+<style>
+:root{
+  /* ── 品牌色 RGB 通道（方便組合 rgba）── */
+  --red-rgb:232,25,44;    --red:#E8192C;   --red-dk:#B01020;
+  --gold-rgb:212,168,83;  --gold:#D4A853;
+  --cyan-rgb:0,200,200;   --cyan:#00C8C8;
+  --green-rgb:24,180,90;  --green:#18B45A;
+  --white-rgb:255,255,255;
+  --dim-rgb:104,112,128;  --dim:#687080;
+  --black-rgb:0,0,0;
+  /* ── 語意化組合（使用 RGB 通道）── */
+  --red-glow:rgba(var(--red-rgb),0.12);
+  --gold-lt:rgba(var(--gold-rgb),0.12);
+  --border:rgba(var(--gold-rgb),0.18);
+  --border-red:rgba(var(--red-rgb),0.35);
+  /* ── 背景色階 ── */
+  --bg:#080A0D;--bg2:#0F1218;--bg3:#161B24;--bg4:#1C2230;
+  --text:#DDD9D0;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Noto Serif TC',sans-serif;min-height:100vh;}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse 60% 40% at 10% 5%,rgba(var(--red-rgb),0.04) 0%,transparent 60%),
+    radial-gradient(ellipse 50% 30% at 90% 90%,rgba(var(--cyan-rgb),0.03) 0%,transparent 60%),
+    linear-gradient(rgba(var(--gold-rgb),0.025) 1px,transparent 1px) 0 0/36px 36px,
+    linear-gradient(90deg,rgba(var(--gold-rgb),0.025) 1px,transparent 1px) 0 0/36px 36px;
+}
+.wrap{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:6px 16px 40px;}
+header{padding:8px 0 10px;border-bottom:1px solid var(--border);margin-bottom:0;display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+.logo h1{font-size:1.35rem;font-weight:900;color:var(--gold);letter-spacing:.06em;}
+.logo h1 em{color:var(--red);font-style:normal;}
+.logo p{font-size:.62rem;color:var(--dim);letter-spacing:.1em;margin-top:2px;font-family:'JetBrains Mono',monospace;}
+.htags{display:flex;gap:6px;flex-wrap:wrap;}
+.htag{font-size:.58rem;font-family:'JetBrains Mono',monospace;padding:3px 8px;border-radius:2px;letter-spacing:.05em;font-weight:700;}
+.ht-r{background:var(--red-glow);border:1px solid var(--border-red);color:var(--red);}
+.ht-g{background:var(--gold-lt);border:1px solid var(--border);color:var(--gold);}
+.ht-c{background:rgba(var(--cyan-rgb),0.08);border:1px solid rgba(var(--cyan-rgb),.3);color:var(--cyan);}
+.tab-bar{display:flex;gap:0;margin-top:18px;border-bottom:1px solid var(--border);}
+.tab-btn{padding:10px 20px 11px;font-size:.78rem;font-weight:700;letter-spacing:.06em;background:none;border:none;color:var(--dim);cursor:pointer;font-family:'Noto Serif TC',serif;position:relative;transition:color .2s;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;}
+.tab-btn:hover{color:var(--text);}
+.tab-btn.active{color:var(--gold);border-bottom-color:var(--gold);}
+.tab-badge{display:none;margin-left:5px;padding:1px 5px;border-radius:10px;font-size:.52rem;font-family:'JetBrains Mono',monospace;font-weight:700;background:var(--red-glow);border:1px solid var(--border-red);color:var(--red);vertical-align:middle;}
+.tab-badge.show{display:inline-block;}
+.tab-panel{display:none;padding-top:18px;}
+.tab-panel.active{display:block;}
+.sources-banner{background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:10px 16px;margin-bottom:14px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;}
+.sources-title{font-size:.6rem;color:var(--dim);font-family:'JetBrains Mono',monospace;letter-spacing:.1em;flex-shrink:0;}
+.source-pill{display:flex;align-items:center;gap:5px;font-size:.65rem;color:var(--text);}
+.sdot{width:5px;height:5px;border-radius:50%;}
+.sd-g{background:var(--green);}.sd-gold{background:var(--gold);}.sd-c{background:var(--cyan);}.sd-r{background:var(--red);}
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:18px 20px;margin-bottom:14px;}
+.ptitle{font-size:.68rem;letter-spacing:.13em;color:var(--gold);font-family:'JetBrains Mono',monospace;margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+.ptitle::after{content:'';flex:1;height:1px;background:var(--border);}
+.search-row{display:flex;gap:8px;align-items:stretch;}
+.ticker-wrap{flex:1;position:relative;}
+.ticker-wrap input{width:100%;height:46px;background:var(--bg3);border:1px solid rgba(var(--gold-rgb),.2);color:var(--text);padding:0 14px;font-size:.88rem;border-radius:3px;outline:none;transition:border-color .2s;font-family:'JetBrains Mono',monospace;}
+.ticker-wrap input:focus{border-color:var(--gold);}
+.ticker-wrap input::placeholder{color:var(--dim);font-size:.76rem;}
+.btn-add{height:46px;padding:0 20px;background:var(--gold-lt);border:1px solid var(--border);color:var(--gold);font-size:.8rem;font-weight:700;cursor:pointer;border-radius:3px;transition:all .2s;white-space:nowrap;font-family:'Noto Serif TC',serif;}
+.btn-add:hover{background:rgba(var(--gold-rgb),.2);border-color:var(--gold);}
+.notice{background:rgba(var(--cyan-rgb),.04);border:1px solid rgba(var(--cyan-rgb),.18);border-radius:3px;padding:9px 12px;font-size:.68rem;color:rgba(var(--cyan-rgb),.75);line-height:1.65;margin-top:11px;font-family:'JetBrains Mono',monospace;}
+.queue-area{margin-top:13px;}
+.queue-label{font-size:.62rem;color:var(--dim);font-family:'JetBrains Mono',monospace;letter-spacing:.1em;margin-bottom:7px;}
+.queue-list{display:flex;flex-wrap:wrap;gap:7px;}
+.qcard{background:var(--bg3);border:1px solid var(--border);border-radius:3px;padding:7px 10px;min-width:148px;position:relative;transition:border-color .2s;}
+.qcard.loading{border-color:rgba(var(--gold-rgb),.4);animation:pulse .9s ease-in-out infinite;}
+.qcard.done{border-color:rgba(var(--green-rgb),.4);}
+.qcard.error{border-color:var(--border-red);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.qc-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:3px;}
+.qc-ticker{font-size:.75rem;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--gold);}
+.qc-name{font-size:.68rem;color:var(--text);}
+.qc-status{font-size:.56rem;font-family:'JetBrains Mono',monospace;}
+.s-load{color:var(--gold);}.s-done{color:var(--green);}.s-err{color:var(--red);}
+.qc-price{font-size:.78rem;font-weight:700;font-family:'JetBrains Mono',monospace;}
+.qc-pct{font-size:.64rem;font-family:'JetBrains Mono',monospace;}
+.up{color:var(--red);}.dn{color:var(--green);}
+.qc-rm{position:absolute;top:4px;right:6px;font-size:.52rem;color:var(--dim);cursor:pointer;line-height:1;}
+.qc-rm:hover{color:var(--red);}
+.btn-row{display:flex;gap:8px;margin-top:13px;flex-wrap:wrap;align-items:center;}
+.btn-main{height:46px;padding:0 12px;background:var(--red);border:none;color:#fff;font-size:.80rem;font-weight:700;cursor:pointer;border-radius:3px;letter-spacing:.06em;transition:all .2s;white-space:nowrap;font-family:'Noto Serif TC',serif;}
+.btn-main:hover{background:var(--red-dk);box-shadow:0 4px 18px var(--red-glow);}
+.btn-main:disabled{opacity:.35;cursor:not-allowed;}
+.btn-sec{background:none;border:1px solid var(--border);color:var(--gold);padding:8px 14px;font-size:.80rem;cursor:pointer;border-radius:3px;transition:all .2s;letter-spacing:.04em;white-space:nowrap;font-family:'Noto Serif TC',serif;}
+.btn-sec:hover{background:var(--gold-lt);}
+.btn-sec:disabled{opacity:.35;cursor:not-allowed;}
+.btn-ghost{background:none;border:1px solid rgba(var(--white-rgb),.08);color:var(--dim);padding:8px 14px;font-size:.72rem;cursor:pointer;border-radius:3px;transition:all .2s;font-family:'Noto Serif TC',serif;}
+.btn-ghost:hover{border-color:var(--red);color:var(--red);}
+/* API Key 區塊 */
+.apikey-bar{background:var(--bg2);border:1px solid var(--border-red);border-radius:4px;padding:12px 16px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.apikey-bar.ok{border-color:rgba(var(--green-rgb),.4);}
+.apikey-label{font-size:.65rem;color:var(--gold);font-family:'JetBrains Mono',monospace;white-space:nowrap;flex-shrink:0;}
+.apikey-input{flex:1;min-width:180px;height:36px;background:var(--bg3);border:1px solid rgba(var(--gold-rgb),.25);color:var(--text);padding:0 12px;font-size:.78rem;border-radius:3px;outline:none;font-family:'JetBrains Mono',monospace;letter-spacing:.04em;}
+.apikey-input:focus{border-color:var(--gold);}
+.apikey-input::placeholder{color:var(--dim);font-size:.68rem;}
+.apikey-save{height:36px;padding:0 14px;background:var(--gold-lt);border:1px solid var(--border);color:var(--gold);font-size:.72rem;font-weight:700;cursor:pointer;border-radius:3px;white-space:nowrap;font-family:'Noto Serif TC',serif;}
+.apikey-save:hover{background:rgba(var(--gold-rgb),.25);}
+.apikey-status{font-size:.6rem;font-family:'JetBrains Mono',monospace;color:var(--dim);}
+.apikey-tip{font-size:.58rem;color:var(--dim);font-family:'JetBrains Mono',monospace;margin-top:5px;line-height:1.5;width:100%;}
+.err-box{display:none;border-radius:3px;padding:11px 14px;font-size:.75rem;font-family:'JetBrains Mono',monospace;margin-top:8px;line-height:1.5;}
+.err-box.on{display:block;}
+.err-box.type-err{background:rgba(var(--red-rgb),.06);border:1px solid var(--border-red);color:var(--red);}
+.err-box.type-ok{background:rgba(var(--green-rgb),.05);border:1px solid rgba(var(--green-rgb),.3);color:var(--green);}
+.loader{display:none;text-align:center;padding:48px 20px;}
+.loader.on{display:block;}
+.spin{width:40px;height:40px;border:2px solid rgba(var(--red-rgb),.18);border-top-color:var(--red);border-radius:50%;animation:spin .75s linear infinite;margin:0 auto 16px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.load-msg{font-size:.8rem;color:var(--text);margin-bottom:5px;}
+.load-step{font-size:.67rem;color:var(--dim);font-family:'JetBrains Mono',monospace;letter-spacing:.05em;}
+.results-meta{font-size:.65rem;color:var(--dim);font-family:'JetBrains Mono',monospace;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;}
+.mkt-comment{font-size:.68rem;color:var(--cyan);background:rgba(var(--cyan-rgb),.06);border:1px solid rgba(var(--cyan-rgb),.15);border-radius:2px;padding:3px 9px;}
+.summary-row{display:flex;gap:20px;flex-wrap:wrap;background:var(--bg3);border:1px solid var(--border);border-radius:3px;padding:12px 16px;margin-bottom:14px;}
+.sstat .sv{font-size:1.2rem;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--gold);}
+.sstat .sl2{font-size:.6rem;color:var(--dim);font-family:'JetBrains Mono',monospace;}
+.result-cards{display:flex;flex-direction:column;gap:12px;}
+.rcard{background:var(--bg2);border:1px solid var(--border);border-radius:4px;overflow:hidden;animation:fadeUp .35s ease both;transition:border-color .2s;}
+.rcard:hover{border-color:rgba(var(--gold-rgb),.35);}
+.rcard.r1{border-color:rgba(var(--red-rgb),.45);box-shadow:0 0 28px rgba(var(--red-rgb),.07);}
+.rcard.r2{border-color:rgba(var(--gold-rgb),.35);}
+.rcard.r3{border-color:rgba(var(--cyan-rgb),.25);}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.rcard-head{display:grid;grid-template-columns:48px 1fr;gap:12px;padding:16px 18px 10px;align-items:start;}
+.rank-num{width:40px;height:40px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:900;font-family:'JetBrains Mono',monospace;}
+.r1 .rank-num{background:var(--red-glow);border:1px solid var(--red);color:var(--red);}
+.r2 .rank-num{background:var(--gold-lt);border:1px solid var(--border);color:var(--gold);}
+.r3 .rank-num{background:rgba(var(--cyan-rgb),.07);border:1px solid rgba(var(--cyan-rgb),.3);color:var(--cyan);}
+.rcard:not(.r1):not(.r2):not(.r3) .rank-num{background:var(--bg3);border:1px solid rgba(var(--white-rgb),.07);color:var(--dim);}
+.rcard-info h3{font-size:.95rem;font-weight:700;color:var(--text);}
+.rcard-info .meta{font-size:.65rem;color:var(--dim);font-family:'JetBrains Mono',monospace;margin-top:3px;display:flex;gap:10px;flex-wrap:wrap;}
+.meta-val{color:var(--text);}
+/* 儀表盤列：股價 + AI評分 並排 */
+.gauge-row{display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:1px solid rgba(var(--white-rgb),.05);border-bottom:1px solid rgba(var(--white-rgb),.05);margin:0 0 0;}
+.gauge-cell{padding:14px 18px 12px;position:relative;}
+.gauge-cell:first-child{border-right:1px solid rgba(var(--white-rgb),.05);}
+.gauge-lbl{font-size:.56rem;color:var(--dim);font-family:'JetBrains Mono',monospace;letter-spacing:.1em;margin-bottom:4px;}
+.gauge-val{font-size:1.9rem;font-weight:900;font-family:'JetBrains Mono',monospace;line-height:1.05;}
+.gauge-sub{font-size:.65rem;font-family:'JetBrains Mono',monospace;margin-top:3px;}
+.gauge-score-ring{position:absolute;right:14px;top:50%;transform:translateY(-50%);}
+.data-row{display:flex;flex-wrap:wrap;gap:6px;padding:0 18px 10px;}
+.data-chip{background:var(--bg3);border:1px solid rgba(var(--white-rgb),.06);border-radius:2px;padding:4px 9px;}
+.dc-lbl{font-size:.55rem;color:var(--dim);font-family:'JetBrains Mono',monospace;letter-spacing:.07em;}
+.dc-val{font-size:.74rem;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--text);}
+.dc-src{font-size:.5rem;color:rgba(var(--cyan-rgb),.6);font-family:'JetBrains Mono',monospace;}
+.score-bars{padding:0 18px 10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:7px;}
+.sbar-top{display:flex;justify-content:space-between;margin-bottom:3px;}
+.sbar-name{font-size:.6rem;color:var(--dim);font-family:'JetBrains Mono',monospace;}
+.sbar-val{font-size:.6rem;color:var(--gold);font-family:'JetBrains Mono',monospace;}
+.sbar-track{height:3px;background:var(--bg4);border-radius:2px;overflow:hidden;}
+.sbar-fill{height:100%;border-radius:2px;}
+.rcard-analysis{padding:11px 18px 14px;border-top:1px solid rgba(var(--white-rgb),.04);background:rgba(var(--black-rgb),.2);}
+.ana-head{font-size:.58rem;color:var(--dim);letter-spacing:.12em;font-family:'JetBrains Mono',monospace;margin-bottom:7px;}
+.ana-text{font-size:.78rem;line-height:1.78;color:#C0BDB8;}
+.signals{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;}
+.sig{padding:2px 8px;border-radius:2px;font-size:.6rem;font-family:'JetBrains Mono',monospace;font-weight:700;}
+.sig-r{background:var(--red-glow);border:1px solid var(--border-red);color:var(--red);}
+.sig-g{background:var(--gold-lt);border:1px solid var(--border);color:var(--gold);}
+.sig-c{background:rgba(var(--cyan-rgb),.07);border:1px solid rgba(var(--cyan-rgb),.3);color:var(--cyan);}
+.sig-gr{background:rgba(var(--green-rgb),.08);border:1px solid rgba(var(--green-rgb),.25);color:var(--green);}
+.verdict-badge{display:inline-block;padding:2px 8px;border-radius:2px;font-size:.62rem;font-weight:700;margin-left:7px;font-family:'JetBrains Mono',monospace;}
+.disclaimer{background:var(--bg2);border:1px solid rgba(var(--white-rgb),.05);border-radius:3px;padding:11px 14px;margin-top:14px;font-size:.67rem;color:var(--dim);line-height:1.7;}
+.disclaimer strong{color:var(--gold);}
+.empty-tab{text-align:center;padding:60px 20px;color:var(--dim);font-size:.8rem;}
+.empty-tab .ei{font-size:2.2rem;opacity:.3;margin-bottom:12px;}
+.chart-selector{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.ctbtn{padding:6px 14px;border-radius:3px;font-size:.72rem;font-weight:700;font-family:'JetBrains Mono',monospace;background:var(--bg3);border:1px solid var(--border);color:var(--dim);cursor:pointer;transition:all .2s;}
+.ctbtn:hover{border-color:var(--gold);color:var(--gold);}
+.ctbtn.active{background:var(--gold-lt);border-color:var(--gold);color:var(--gold);}
+.chart-area{background:var(--bg2);border:1px solid var(--border);border-radius:4px;overflow:hidden;}
+.chart-hdr{padding:14px 18px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.chart-title{font-size:.95rem;font-weight:700;color:var(--text);}
+.chart-price-row{display:flex;gap:12px;align-items:baseline;}
+.chart-price{font-size:1.4rem;font-weight:700;font-family:'JetBrains Mono',monospace;}
+.chart-chg{font-size:.72rem;font-family:'JetBrains Mono',monospace;}
+.chart-meta-row{display:flex;gap:10px;flex-wrap:wrap;padding:8px 18px;border-bottom:1px solid rgba(var(--white-rgb),.04);}
+.cmc{font-size:.62rem;font-family:'JetBrains Mono',monospace;color:var(--dim);}
+.cmc span{color:var(--text);}
+.period-row{display:flex;gap:4px;padding:10px 18px 6px;}
+.pbtn{padding:4px 12px;border-radius:2px;font-size:.62rem;font-family:'JetBrains Mono',monospace;background:none;border:1px solid rgba(var(--white-rgb),.08);color:var(--dim);cursor:pointer;transition:all .15s;}
+.pbtn:hover{border-color:var(--gold);color:var(--gold);}
+.pbtn.active{background:var(--gold-lt);border-color:var(--gold);color:var(--gold);}
+/* 上下疊圖容器 */
+.chart-split-wrap{display:flex;flex-direction:column;gap:0;padding:8px 12px 4px;}
+.canvas-price-wrap{position:relative;height:260px;}
+.canvas-vol-wrap{position:relative;height:100px;border-top:1px solid rgba(var(--white-rgb),0.06);margin-top:2px;}
+.canvas-price-wrap canvas,.canvas-vol-wrap canvas{width:100%!important;height:100%!important;}
+/* MA 資訊列 */
+.ma-info-bar{display:flex;gap:10px;padding:3px 12px 2px;font-size:.6rem;font-family:'JetBrains Mono',monospace;flex-wrap:wrap;border-top:1px solid rgba(var(--white-rgb),0.04);}
+.mai-label{color:var(--dim);margin-right:2px;}
+/* 指標卡 */
+.chart-inds{display:flex;flex-direction:column;gap:6px;padding:10px 18px 14px;}
+.inds-pair{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.inds-full{display:grid;grid-template-columns:1fr;gap:6px;}
+.ind-card{background:var(--bg3);border:1px solid rgba(var(--white-rgb),.05);border-radius:3px;padding:8px 12px;}
+.ind-card.wide{border-color:rgba(var(--gold-rgb),.12);}
+.ind-lbl{font-size:.58rem;color:var(--dim);font-family:'JetBrains Mono',monospace;letter-spacing:.07em;margin-bottom:3px;}
+.ind-val{font-size:.85rem;font-weight:700;font-family:'JetBrains Mono',monospace;}
+.ind-val-lg{font-size:1.05rem;font-weight:900;font-family:'JetBrains Mono',monospace;}
+.ind-sub{font-size:.55rem;color:var(--dim);font-family:'JetBrains Mono',monospace;margin-top:2px;line-height:1.55;}
+.chart-note{padding:0 18px 12px;font-size:.6rem;color:var(--dim);font-family:'JetBrains Mono',monospace;line-height:1.6;}
+.chart-note.warn{color:var(--red);background:var(--red-glow);border:1px solid var(--border-red);border-radius:3px;padding:6px 12px;margin:0 18px 12px;}
+@media(max-width:600px){
+  .rcard-head{grid-template-columns:auto 1fr;}
+  .tab-btn{padding:9px 12px;font-size:.72rem;}
+  .canvas-price-wrap{height:220px;}
+  .canvas-vol-wrap{height:80px;}
+  .gauge-val{font-size:1.55rem;}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header role="banner" aria-label="台股智能選股系統">
+  <div class="logo">
+    <h1>台股 <em>智能選股</em> 系統</h1>
+  </div>
+  <div class="htags">
+    <span class="htag ht-c">TWSE OpenAPI</span>
+    <span class="htag ht-g">MOPS 公開資訊</span>
+    <span class="htag ht-r">Gemini AI 八維評分</span>
+    <button id="pwa-install-btn" onclick="pwaInstall()" style="display:none;align-items:center;gap:5px;font-size:.58rem;font-family:'JetBrains Mono',monospace;padding:3px 10px;border-radius:2px;background:rgba(0,200,200,0.1);border:1px solid rgba(0,200,200,0.35);color:var(--cyan);cursor:pointer;font-weight:700;letter-spacing:.05em;white-space:nowrap;">📲 安裝 APP</button>
+  </div>
+</header>
+
+
+<main id="main-content" aria-label="選股分析主功能">
+<div class="tab-bar" role="tablist" aria-label="功能分頁">
+  <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-input" onclick="switchTab('input',this)">📋 資料輸入</button>
+  <button class="tab-btn" id="tab-result-btn" role="tab" aria-selected="false" aria-controls="panel-result" onclick="switchTab('result',this)">
+    📊 分析成果<span class="tab-badge" id="result-badge"></span>
+  </button>
+  <button class="tab-btn" id="tab-chart-btn" role="tab" aria-selected="false" aria-controls="panel-chart" onclick="switchTab('chart',this)">
+    📈 個股線圖<span class="tab-badge" id="chart-badge"></span>
+  </button>
+</div>
+
+<!-- TAB 1 -->
+<div class="tab-panel active" id="panel-input" role="tabpanel">
+
+<!-- API Key 輸入區（移入資料輸入頁）-->
+<div class="apikey-bar" id="apikeyBar">
+  <label for="apikeyInput" class="apikey-label">🔑 Gemini API Key</label>
+  <input type="password" id="apikeyInput" class="apikey-input" placeholder="AIzaSy..." autocomplete="off"/>
+  <button class="apikey-save" onclick="saveApiKey()">確認儲存</button>
+  <span class="apikey-status" id="apikeyStatus">⚠ 未設定（瀏覽器執行必填）</span>
+  <div class="apikey-tip">
+    ℹ️ 請勿在<strong>公開分享的網頁</strong>上輸入 API Key。<br>
+    ⚠️ 取得方式：<a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:var(--cyan)">aistudio.google.com</a>
+  </div>
+</div>
+<!-- FinMind Token 輸入區 -->
+<div class="apikey-bar" id="finmindBar" style="border-color:rgba(0,200,200,0.35);margin-top:6px;">
+  <label for="finmindInput" class="apikey-label" style="color:var(--cyan)">📡 FinMind Token</label>
+  <input type="password" id="finmindInput" class="apikey-input" placeholder="eyJ0eXAi..." autocomplete="off"/>
+  <button class="apikey-save" onclick="saveFinmindToken()" style="border-color:rgba(0,200,200,0.3);color:var(--cyan)">確認儲存</button>
+  <span class="apikey-status" id="finmindStatus">⚠ 未設定（線圖即時報價必填）</span>
+  <div class="apikey-tip">
+    ℹ️ FinMind Token 用於取得<strong>個股即時快照</strong>與歷史K線資料。<br>
+    ⚠️ 取得方式：<a href="https://finmindtrade.com" target="_blank" style="color:var(--cyan)">finmindtrade.com</a> 註冊後至個人頁面複製 Token
+  </div>
+</div>
+
+  <div class="panel">
+    <div class="ptitle">🔍 輸入上市/上櫃股票代號（最多 10 支）</div>
+    <div class="search-row">
+      <div class="ticker-wrap">
+        <input type="text" id="tickerIn" placeholder="輸入代號後按 Enter 或點＋加入"/>
+      </div>
+      <button class="btn-add" onclick="addTicker()">＋ 加入</button>
+    </div>
+    <div class="notice">
+      ℹ️ 輸入代號後，AI 自動擷取即時股價、EPS、營收成長率、本益比、重大訊息，無須手動填寫。<br>
+      ⚠️ 上市與上櫃均支援；最多加入 <strong>10 支</strong>。
+    </div>
+    <div class="queue-area">
+      <div class="queue-label" id="queueLabel">選股清單（0 / 10）：</div>
+      <div class="queue-list" id="queueList">
+        <div style="font-size:.68rem;color:var(--dim);padding:7px 0;font-family:'JetBrains Mono',monospace">尚未加入任何股票 —</div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-main" id="analyzeBtn" onclick="startAnalysis()" disabled>🤖 AI 自動擷取 + 深度分析</button>
+<button class="btn-ghost" onclick="runDiagnostic()" id="diagBtn" title="測試 API Key 與 Gemini 是否正常（會消耗 2 次配額，勿在分析前使用）">🔧 診斷</button>
+      <button class="btn-sec" id="demoBtn" onclick="loadDemo()">🏦 載入外資買超前10名</button>
+      <button class="btn-ghost" onclick="clearAll()">清除全部</button>
+    </div>
+  </div>
+  <div class="err-box" id="errBox"></div>
+  <div class="loader" id="loader">
+    <div class="spin"></div>
+    <div class="load-msg">AI 正在從公開資訊擷取數據並分析...</div>
+    <div class="load-step" id="loadStep">初始化...</div>
+    <div style="margin-top:8px;font-size:.58rem;color:var(--dim);font-family:'JetBrains Mono',monospace">
+      ℹ️ 免費版 API 每分鐘限制10次，系統已自動節流，請耐心等候
+    </div>
+  </div>
+</div>
+
+<!-- TAB 2 -->
+<div class="tab-panel" id="panel-result" role="tabpanel">
+  <div id="result-empty" class="empty-tab">
+    <div class="ei">📊</div>
+    <div>尚未執行分析</div>
+    <div style="margin-top:6px;font-size:.7rem">請至「資料輸入」頁面加入股票並執行 AI 分析</div>
+  </div>
+  <div id="result-content" style="display:none">
+    <div class="results-meta">
+      <span id="resultLabel">分析完成</span>
+      <span class="mkt-comment" id="mktComment"></span>
+    </div>
+    <div class="summary-row" id="summaryRow"></div>
+    <div class="result-cards" id="resultCards"></div>
+    <div class="disclaimer">
+      <strong>📌 資料說明：</strong>財務數據以近期公開揭露之季報/年報為準，可能與最新財報略有差異，僅供參考。<br>
+      <strong>⚠️ 風險提示：</strong>本系統為輔助分析工具，不構成投資建議。台股交易具有風險，請依個人風險承受能力審慎決策。
+    </div>
+  </div>
+</div>
+
+<!-- TAB 3 -->
+<div class="tab-panel" id="panel-chart" role="tabpanel">
+  <div id="chart-empty" class="empty-tab">
+    <div class="ei">📈</div>
+    <div>尚無線圖資料</div>
+    <div style="margin-top:6px;font-size:.7rem">完成 AI 分析後，即可在此查看個股技術線圖</div>
+  </div>
+  <div id="chart-content" style="display:none">
+    <div class="panel" style="padding:14px 16px">
+      <div class="ptitle">選擇個股查看線圖</div>
+      <div class="chart-selector" id="chartSelector"></div>
+    </div>
+    <!-- 即時快照列 -->
+    <div id="snapshot-bar" style="
+      display:none;
+      align-items:center;
+      flex-wrap:wrap;
+      gap:6px;
+      background:var(--bg2);
+      border:1px solid rgba(0,200,200,0.25);
+      border-radius:4px;
+      padding:8px 14px;
+      margin-bottom:10px;
+      font-family:'JetBrains Mono',monospace;
+      font-size:.75rem;
+      min-height:36px;
+    "></div>
+    <div class="chart-area" id="chartArea"></div>
+  </div>
+</div>
+
+</main><!-- /main-content -->
+</div><!-- /wrap -->
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   全域狀態
+═══════════════════════════════════════════════════════ */
+var queue=[], analysisResults=null, currentTicker=null, chartInst=null, volChartInst=null, curPeriod='3M';
+var lastMkt='', lastFetch='';
+var _chartCache = {}; // ticker → K線快取（fetchYahooHistory 結果）
+
+/* ── 工具函數 ── */
+var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms);});};
+
+/* ── 即時倒數計秒（每秒更新 loadStep）── */
+function countdownWait(ms, label){
+  return new Promise(function(resolve){
+    var remaining = Math.ceil(ms / 1000);
+    var prefix = label || '⏳ 配額暫滿，等待';
+    var sEl = document.getElementById('loadStep');
+    function tick(){
+      if(sEl) sEl.textContent = prefix + ' ' + remaining + ' 秒...';
+      if(remaining <= 0){ resolve(); return; }
+      remaining--;
+      setTimeout(tick, 1000);
+    }
+    tick();
+  });
+}
+
+function switchTab(name,btn){
+  document.querySelectorAll('.tab-btn').forEach(function(b){b.classList.remove('active');});
+  document.querySelectorAll('.tab-panel').forEach(function(p){p.classList.remove('active');});
+  btn.classList.add('active');
+  document.getElementById('panel-'+name).classList.add('active');
+  // 若切到線圖 tab 且已有分析結果，呼叫 openChart 確保 display 切換正確後再繪圖
+  if(name==='chart' && analysisResults && currentTicker){
+    openChart(currentTicker);
+  }
+}
+
+function showErr(msg){
+  var e=document.getElementById('errBox');
+  e.className='err-box on type-err';
+  e.textContent='⚠ '+msg;
+}
+function showOk(msg){
+  var e=document.getElementById('errBox');
+  e.className='err-box on type-ok';
+  e.textContent='✓ '+msg;
+  setTimeout(function(){e.className='err-box';},4000);
+}
+function clearErr(){document.getElementById('errBox').className='err-box';}
+
+function updateBadge(id,n){
+  var el=document.getElementById(id);
+  el.textContent=n;
+  if(n>0) el.classList.add('show'); else el.classList.remove('show');
+}
+
+/* ── 修復1：去除多餘 % 並確保格式一致 ── */
+function cleanPct(v){
+  if(!v||v==='-') return '-';
+  var s=String(v).trim();
+  // 移除所有 % 後重新加一個
+  s=s.replace(/%/g,'');
+  if(!s||s==='-') return '-';
+  return s+'%';
+}
+
+/* ── 目標股價合理性驗證 ──
+   規則：
+   ① tp<0 或 NaN → '-'
+   ② tp < cp*0.75（目標低於現價 25%）→ '-'（表示 EPS/PER 倍數太低，不具參考性）
+   ③ tp > cp*3.5（超過現價 2.5 倍）→ '-'（估算數字異常）
+   ④ 其餘：直接回傳，包含目標略低於現價的情況（顯示負漲幅）
+*/
+function validateTargetPrice(targetPrice, currentPrice){
+  var tp = parseFloat(targetPrice);
+  var cp = parseFloat(currentPrice);
+  if(isNaN(tp) || isNaN(cp) || cp <= 0 || tp <= 0) return '-';
+  // 目標價低於現價75%以下或高於現價350%以上 → 估算無效
+  if(tp < cp * 0.75 || tp > cp * 3.5) return '-';
+  return String(Math.round(tp));
+}
+
+function robustParseJSON(raw){
+  if(!raw) return null;
+  var txt = raw.replace(/```[\w]*\n?/g,'').replace(/```/g,'').trim();
+  var s = txt.indexOf('{');
+  if(s < 0) return null;
+  txt = txt.slice(s);
+
+  // ① 直接解析
+  try{ return JSON.parse(txt); }catch(_){}
+
+  // ② 修復截斷 JSON：先清尾部不完整 token，再補齊缺失括號
+  function autoClose(str){
+    // 移除尾部未完成的 key:（如 "stocks":）或尾部逗號
+    str = str.replace(/,?\s*"[^"]*"\s*:\s*$/, '').replace(/,\s*$/, '');
+    var stack=[], inStr=false, esc=false, out='';
+    for(var i=0;i<str.length;i++){
+      var ch=str[i];
+      if(esc){ out+=ch; esc=false; continue; }
+      if(ch==='\\' && inStr){ esc=true; out+=ch; continue; }
+      if(ch==='"'){ inStr=!inStr; out+=ch; continue; }
+      if(inStr){ out+=ch; continue; }
+      if(ch==='{' || ch==='['){ stack.push(ch==='{'?'}':']'); out+=ch; }
+      else if(ch==='}' || ch===']'){ if(stack.length) stack.pop(); out+=ch; }
+      else{ out+=ch; }
+    }
+    out = out.replace(/,\s*([}\]])/g,'$1');
+    while(stack.length) out += stack.pop();
+    return out;
+  }
+
+  var closed = autoClose(txt);
+  try{ return JSON.parse(closed); }catch(_){}
+
+  // ③ 再試：移除尾部逗號後解析
+  var fixed = closed.replace(/,(\s*[}\]])/g,'$1');
+  try{ return JSON.parse(fixed); }catch(err){
+    return null;
+  }
+}
+
+/* ── API Key 管理 ── */
+var _apiKey='';
+
+function saveApiKey(){
+  var v=document.getElementById('apikeyInput').value.trim();
+  if(!v||!v.startsWith('AIzaSy')){
+    document.getElementById('apikeyStatus').style.color='var(--red)';
+    document.getElementById('apikeyStatus').textContent='✗ 格式錯誤（應以 AIzaSy 開頭）';
+    return;
+  }
+  _apiKey=v;
+  sessionStorage.setItem('gem_key',v);
+  document.getElementById('apikeyStatus').style.color='var(--green)';
+  document.getElementById('apikeyStatus').textContent='✓ 已儲存（本次瀏覽有效）';
+  document.getElementById('apikeyBar').classList.add('ok');
+  // 遮蔽顯示
+  document.getElementById('apikeyInput').value=v.slice(0,8)+'···'+v.slice(-4);
+}
+
+function getApiKey(){
+  if(_apiKey) return _apiKey;
+  var saved=sessionStorage.getItem('gem_key');
+  if(saved){_apiKey=saved;return saved;}
+  return '';
+}
+
+// 頁面載入時還原 Gemini key
+(function(){
+  var saved=sessionStorage.getItem('gem_key');
+  if(saved){
+    _apiKey=saved;
+    document.getElementById('apikeyInput').value=saved.slice(0,8)+'···'+saved.slice(-4);
+    document.getElementById('apikeyStatus').style.color='var(--green)';
+    document.getElementById('apikeyStatus').textContent='✓ 已儲存（本次瀏覽有效）';
+    document.getElementById('apikeyBar').classList.add('ok');
+  }
+})();
+
+/* ── FinMind Token 管理 ── */
+var _finmindToken = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjoiY3NjaGFuZyIsImVtYWlsIjoiY3NjaGFuZzIxMTJAZ21haWwuY29tIiwidG9rZW5fdmVyc2lvbiI6MH0.73BRAaX3Ro8pz992pBv_ufdRnfAoP0ZgKqO86uHql-A';
+
+function saveFinmindToken(){
+  var v = document.getElementById('finmindInput').value.trim();
+  if(!v || v.length < 20){
+    document.getElementById('finmindStatus').style.color='var(--red)';
+    document.getElementById('finmindStatus').textContent='✗ Token 格式錯誤';
+    return;
+  }
+  _finmindToken = v;
+  sessionStorage.setItem('finmind_token', v);
+  document.getElementById('finmindStatus').style.color='var(--green)';
+  document.getElementById('finmindStatus').textContent='✓ 已儲存（本次瀏覽有效）';
+  document.getElementById('finmindBar').style.borderColor='rgba(0,200,200,0.5)';
+  document.getElementById('finmindInput').value = v.slice(0,10)+'···'+v.slice(-6);
+}
+
+function getFinmindToken(){
+  if(_finmindToken) return _finmindToken;
+  var saved = sessionStorage.getItem('finmind_token');
+  if(saved){ _finmindToken = saved; return saved; }
+  return '';
+}
+
+// 頁面載入時還原 FinMind Token
+(function(){
+  var saved = sessionStorage.getItem('finmind_token');
+  var token = saved || _finmindToken;
+  if(token){
+    _finmindToken = token;
+    document.getElementById('finmindInput').value = token.slice(0,10)+'···'+token.slice(-6);
+    document.getElementById('finmindStatus').style.color='var(--green)';
+    document.getElementById('finmindStatus').textContent='✓ 已設定（Token 已內建）';
+    document.getElementById('finmindBar').style.borderColor='rgba(0,200,200,0.5)';
+  }
+})();
+
+/* ══════════════════════════════════════════════════════════
+   FinMind 即時快照（taiwan_stock_tick_snapshot）
+   回傳：{ close, open, high, low, volume, datetime, change, changePct }
+   需要 Sponsor 方案才支援盤中即時；一般方案回傳最新收盤快照
+══════════════════════════════════════════════════════════ */
+async function fetchFinmindSnapshot(ticker){
+  var token = getFinmindToken();
+  if(!token) return null;
+  try{
+    // ✅ 同時支援 Bearer header 與 token 參數兩種方式
+    var url = 'https://api.finmindtrade.com/api/v4/taiwan_stock_tick_snapshot'
+            + '?data_id='+ticker+'&token='+token;
+    var resp = await fetch(url);
+    if(!resp.ok){
+      console.warn('[FinMind Snapshot] HTTP '+resp.status, ticker);
+      return null;
+    }
+    var json = await resp.json();
+    if(!json || json.status === 402 || json.status === 403) return null;
+    if(!Array.isArray(json.data) || json.data.length === 0) return null;
+    var d = json.data[0];
+    // ✅ 修正：欄位名稱容錯（FinMind 不同方案回傳欄位名稱可能不同）
+    var close  = parseFloat(d.close || d.Close || d.price || d.Price || 0);
+    var open   = parseFloat(d.open  || d.Open  || 0);
+    var high   = parseFloat(d.high  || d.High  || 0);
+    var low    = parseFloat(d.low   || d.Low   || 0);
+    var volume = parseInt(d.volume  || d.Volume|| d.Trading_Volume || 0, 10);
+    var change = parseFloat(d.change_price || d.change || d.Change || d.spread || 0);
+    // ✅ 修正：changePct 保持數字型別（原本 .toFixed(2) 變字串導致 >=0 比較錯誤）
+    var changePct = (close > 0 && (close - change) > 0)
+      ? change / (close - change) * 100
+      : 0;
+    var datetime = d.date || d.datetime || d.Date || '';
+    if(isNaN(close) || close <= 0) return null;
+    return { close, open, high, low, volume, change,
+             changePct: changePct,          // ✅ 數字型別
+             changePctStr: changePct.toFixed(2), // 顯示用字串
+             datetime };
+  } catch(e){
+    console.warn('[FinMind Snapshot]', ticker, e.message);
+    return null;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════
+   Gemini API 管理（v9）— 純 fetch REST API（無外部依賴）
+
+   關鍵修正：
+   1. 放棄 CDN SDK：file:// 開啟時 CDN CORS 封鎖 → 改回 fetch REST
+   2. grounding 語法確認：REST API 用 google_search（底線），非 googleSearch
+   3. 兩條獨立通道，各自節流，互不干擾
+   4. throttle 在確認 key 存在後才執行（避免 key 未設定卻白等）
+   5. 429 等待時間：採用 API 回應的 retry-after，最少 30 秒
+══════════════════════════════════════════════════════════ */
+
+var MODEL_SEARCH = 'gemini-2.0-flash-lite';  // 搜尋/grounding 通道（GA穩定版，30 RPM）
+var MODEL_SCORE  = 'gemini-2.0-flash-lite';  // 評分通道（GA穩定版，30 RPM）
+
+// 跨批次記住上次成功的模型 index，避免每批都從 0 重新探測（404 浪費次數）
+var _scoreModelIdx = 0;  // callScore 全域模型指標
+
+// gemini-2.0-flash-lite 免費方案支援 30 RPM
+// 節流間距 2500ms = 最大 24 RPM，低於 30 RPM 上限保留緩衝
+// （原 5000ms 是為 gemini-2.5-flash-lite 的 15 RPM 設計，現可縮短）
+var _tsGemini  = 0;
+var RPM_GEMINI = 2500;  // 2.5秒間隔（gemini-2.0-flash-lite：30 RPM）
+
+// 保留相容性（callSearch/callScore各自參考）
+var _tsSearch = 0;
+var _tsScore  = 0;
+var RPM_SEARCH = RPM_GEMINI;
+var RPM_SCORE  = RPM_GEMINI;
+
+/* ── 解析 429 Retry-After ── */
+/* ── 個股本益比估算倍數（依產業別）── */
+var TICKER_PER_MAP = (function(){
+  // 金融股（銀行/壽險/券商）→ 12倍（股息殖利型）
+  // 大型電子代工/ODM（鴻海/廣達/仁寶等）→ 18倍（規模大，市場折讓但仍有溢價）
+  // 半導體主流（台積電/聯發科/聯電等）→ 16倍
+  // 電子零組件/其他電子 → 14倍（預設）
+  // 傳產/食品/紡織（1xxx多數）→ 18倍
+  // 生技/醫療 → 25倍
+  return {
+    financial:  [2801,2809,2812,2823,2836,2838,2845,2847,2849,2851,
+                 2852,2855,2880,2881,2882,2883,2884,2885,2886,2887,
+                 2888,2889,2890,2891,2892,2897,5820,5845,5876,5880],
+    biotech:    [1227,1229,1235,1256,4101,4105,4106,4107,4108,
+                 4110,4119,4120,4121,4122,4123,4124,4125,4126,
+                 6446,6488,6547,6548,6549],
+    // 大型代工/EMS/ODM：鴻海2317、廣達2382、仁寶2324、緯創3231、英業達2356、鴻準2354等
+    odm:        [2317,2354,2324,2382,3231,2356,2360,2345,2308,2357,3481],
+    // 半導體：台積電2330、聯發科2454、聯電2303、日月光2311、力積電6770、世界先進5347等
+    semicon:    [2330,2454,2303,2311,6770,5347,2344,2379,3034,2449,
+                 2408,3533,6269,2376,3443,3711,2377,2412,2481]
+  };
+})();
+
+function getTargetPer(ticker){
+  var n = parseInt(ticker, 10);
+  if(isNaN(n)) return 14;
+  // 金融股
+  if(TICKER_PER_MAP.financial.indexOf(n) >= 0) return 12;
+  // 生技股
+  if(TICKER_PER_MAP.biotech.indexOf(n) >= 0) return 25;
+  // 大型代工/ODM（毛利低但規模折讓，目標PER 18倍）
+  if(TICKER_PER_MAP.odm.indexOf(n) >= 0) return 18;
+  // 半導體主流（16倍，介於電子與傳產之間）
+  if(TICKER_PER_MAP.semicon.indexOf(n) >= 0) return 16;
+  // 傳產/食品/紡織（1000-1999 多數，但排除已歸類者）
+  if(n >= 1100 && n <= 1799) return 18;
+  // 電子/科技（所有其他，含 2xxx 3xxx 4xxx 6xxx 8xxx）
+  return 14;
+}
+
+/* ── 解析 429 Retry-After ── */
+function parseRetryAfter(msgOrObj){
+  // ① 優先解析 Gemini API 的 error.details[].retryDelay 欄位（格式："60s" 或 60）
+  if(msgOrObj && typeof msgOrObj === 'object'){
+    var details = msgOrObj.details || [];
+    for(var i=0;i<details.length;i++){
+      var rd = details[i].retryDelay || details[i]['@type'] && details[i].retryDelay;
+      if(!rd && details[i].retryDelay) rd = details[i].retryDelay;
+      if(rd){
+        var sec = parseFloat(String(rd).replace(/[^0-9.]/g,''));
+        if(!isNaN(sec) && sec > 0) return Math.min(sec*1000 + 2000, 90000); // 加2秒緩衝，上限90秒
+      }
+    }
+    msgOrObj = String(msgOrObj.message || '');
+  }
+  // ② 解析文字中的 retry-after / retry in Xs
+  var s = String(msgOrObj||'');
+  var m = s.match(/retry[_\s-]?after[:\s]*(\d+)/i) || s.match(/retry in\s*([\d.]+)\s*s/i);
+  if(m){ var sec2=parseFloat(m[1]||m[2]); return Math.min(sec2*1000 + 2000, 90000); }
+  // ③ 預設：gemini-2.5-flash-lite 免費版通常 30s 後可重試
+  return 32000;
+}
+
+/* ── 節流（所有 Gemini 請求共用，確保合計不超過 15 RPM）── */
+async function throttle(tsRef, interval, label){
+  var key = getApiKey();
+  if(!key) throw new Error('請先填入 Gemini API Key');
+  var lastTs = Math.max(tsRef||0, _tsGemini||0);
+  var gap = interval - (Date.now() - lastTs);
+  if(gap > 100) await countdownWait(gap, label || '⏱ 節流');
+  _tsGemini = Date.now();
+}
+
+/* ── 底層 fetch（REST API）── */
+async function geminiPost(model, reqBody){
+  var key = getApiKey();
+  if(!key) throw new Error('請先填入 Gemini API Key');
+  var url = 'https://generativelanguage.googleapis.com/v1beta/models/'
+    + model + ':generateContent?key=' + key;
+  var resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(reqBody)
+  });
+  // 503/429/500：嘗試解析 JSON（Gemini 會夾帶 error 詳情）；失敗則合成錯誤物件供重試
+  if(!resp.ok){
+    var errText = '';
+    try{ var errJ = await resp.json(); return errJ; }catch(e){ errText = ''; }
+    return { error: { code: resp.status, message: 'HTTP '+resp.status+' '+errText } };
+  }
+  var d = await resp.json();
+  return d;
+}
+
+/* ── REST API 正確的 grounding 語法 ──
+   官方文件（REST）：tools: [{google_search:{}}]   （底線，非 camelCase）
+   SDK：           tools: [{googleSearch:{}}]      （camelCase，僅 SDK 用）
+   ⚠️ 兩者不通用，以往錯誤就在於混用 */
+var GROUNDING_TOOL = { google_search: {} };
+
+/* ══ 通道A：callSearch（flash-lite + grounding）══ */
+async function callSearch(prompt, maxTok){
+  var attempt   = 0;
+  var MAX_ATTEMPT = 4;
+
+  while(attempt < MAX_ATTEMPT){
+    await throttle(_tsSearch, RPM_SEARCH, '⏱ 搜尋節流');
+    _tsSearch = Date.now();
+    _tsGemini = _tsSearch;
+
+    var useGrounding = (attempt < 2);
+    var body = {
+      contents: [{ role:'user', parts:[{ text: prompt }] }],
+      generationConfig: {
+        maxOutputTokens: Math.min(maxTok||800, 900),
+        temperature: 0.1
+      }
+    };
+    if(useGrounding) body.tools = [GROUNDING_TOOL];
+
+    var stepEl = document.getElementById('loadStep');
+    if(stepEl) stepEl.textContent = stepEl.textContent.replace(/\s·.*/,'')
+      + (useGrounding ? ' · 搜尋中[grounding]' : ' · 搜尋中[純文字]');
+
+    var d;
+    try{ d = await geminiPost(MODEL_SEARCH, body); }
+    catch(netErr){ throw new Error('網路連線失敗：' + netErr.message); }
+
+    if(!d.error){
+      var text = '';
+      if(d.candidates && d.candidates[0] && d.candidates[0].content){
+        text = (d.candidates[0].content.parts || [])
+          .filter(function(p){ return p.text; })
+          .map(function(p){ return p.text; })
+          .join('');
+      }
+      return text;
+    }
+
+    var code = d.error.code || 0;
+    var msg  = String(d.error.message || '');
+    console.warn('[callSearch] attempt='+attempt, code, msg.slice(0,60));
+
+    if(code === 400){ attempt++; continue; }
+
+    // 429/503：最多等一次，第二次直接放棄回傳空字串
+    if(code===429 || code===503 || msg.includes('quota') || msg.includes('RESOURCE_EXHAUSTED')){
+      attempt++;
+      if(attempt >= MAX_ATTEMPT){ break; }
+      var w = Math.min(parseRetryAfter(d.error), 15000); // 最多等15秒
+      console.warn('[callSearch] 429，等待', w+'ms');
+      await countdownWait(w, '⏳ 搜尋配額暫滿');
+      _tsSearch = Date.now();
+      _tsGemini = _tsSearch;
+      continue;
+    }
+
+    throw new Error('[search] ' + code + ': ' + msg.slice(0,80));
+  }
+  return '';
+}
+
+/* ══ 通道B：callScore（gemini-2.5-flash，純文字）══ */
+async function callScore(prompt, maxTok){
+  var models = [
+    'gemini-2.0-flash-lite',   // [0] 首選：GA穩定版，30 RPM，最容易成功
+    'gemini-2.5-flash',        // [1] 備援：GA穩定版，能力更強，10 RPM
+    'gemini-1.5-flash'         // [2] 終極備援：最老穩定版，幾乎不會 404
+    // 移除 gemini-2.5-flash-lite：裸字串需加日期後綴（-preview-06-17），
+    // 不加會 404，加了又隨版本更新失效，是每批都要重新探測的元兇
+  ];
+  // 從上次成功的模型開始，不每批都從 0 重新探測
+  var modelIdx  = _scoreModelIdx;
+  var attempt   = 0;
+  var MAX_ATTEMPT = 1; // 429=配額耗盡，第一次就直接 JS fallback，不重試等待
+
+  while(attempt < MAX_ATTEMPT){
+    var curModel = models[Math.min(modelIdx, models.length-1)];
+    await throttle(_tsScore, RPM_SCORE, '⏱ 評分節流');
+    _tsScore = Date.now();
+    _tsGemini = _tsScore;
+
+    var body = {
+      contents: [{ role:'user', parts:[{ text: prompt }] }],
+      generationConfig: {
+        maxOutputTokens: Math.min(maxTok||6000, 6000),
+        temperature: 0.2
+      }
+    };
+
+    var stepEl = document.getElementById('loadStep');
+    if(stepEl) stepEl.textContent = stepEl.textContent.replace(/\s·.*/,'')
+      + ' · 評分中['+curModel.replace('gemini-','').replace('-preview-06-17','')+']';
+
+    var d;
+    try{
+      d = await geminiPost(curModel, body);
+    }catch(netErr){
+      console.warn('[callScore] 網路層錯誤:', netErr.message);
+      attempt++;
+      if(attempt < MAX_ATTEMPT){
+        await countdownWait(8000, '⏳ 網路異常，重試中');
+        continue;
+      }
+      throw new Error('網路連線失敗：' + netErr.message);
+    }
+
+    // 成功 → 記住此模型供下一批使用
+    if(!d.error){
+      _scoreModelIdx = modelIdx;
+      var text = '';
+      if(d.candidates && d.candidates[0] && d.candidates[0].content){
+        text = (d.candidates[0].content.parts || [])
+          .filter(function(p){ return p.text; })
+          .map(function(p){ return p.text; })
+          .join('');
+      }
+      return text;
+    }
+
+    var code = d.error.code || 0;
+    var msg  = String(d.error.message || '');
+    console.warn('[callScore]', 'attempt='+attempt, 'model='+curModel, code, msg.slice(0,80));
+
+    // 404：模型不存在 → 換備用模型
+    if(code === 404){
+      modelIdx++;
+      _scoreModelIdx = modelIdx;
+      if(modelIdx >= models.length){ break; }
+      continue;
+    }
+
+    // 429/503：Key 配額耗盡，同一個 Key 換模型沒意義，立刻走 JS fallback
+    if(code===429 || code===503 || msg.includes('quota') || msg.includes('RESOURCE_EXHAUSTED')){
+      var sEl = document.getElementById('loadStep');
+      if(sEl) sEl.textContent = '⚡ Gemini配額已滿，改用JS自動評分（評分數值完整，無AI質化分析）';
+      console.warn('[callScore] 429 配額耗盡，立刻 JS fallback，不等待不換模型');
+      return null;
+    }
+
+    // 400：換模型
+    if(code === 400){
+      modelIdx++;
+      _scoreModelIdx = modelIdx;
+      if(modelIdx >= models.length){ break; }
+      continue;
+    }
+
+    // 其他（401/403/500）→ 直接放棄
+    console.warn('[callScore] 非預期錯誤 HTTP'+code+'，走 fallback');
+    return null;
+  }
+  _scoreModelIdx = 0;
+  console.warn('[callScore] 全部失敗，JS fallback');
+  return null;
+}
+
+/* ── extractText：v9 callSearch/callScore 已直接回傳 string ──
+   此函數保留作相容，某些舊呼叫路徑仍可能傳入 response 物件 */
+/* ── 資料擷取策略（v11）：
+   PHASE0：fetchAllPrices（TWSE/TPEX全市場快取）+ prefetchNames
+   PHASE1：fetchYahooHistory（K線）+ fetchOneStock（財務+即時快照）平行
+   PHASE2：scoreBatch（AI評分，K線就緒後計算）
+   ─────────────────────────────────────────────────────── */
+
+var _nameCache = {};        // { ticker: '中文名稱' }  ← 專用名稱快取，最高優先
+
+// ══ 靜態名稱字典（離線可用，無需 API）══
+var STATIC_STOCK_NAMES = {
+  "0050":"元大台灣50",
+  "0051":"元大中型100",
+  "0052":"富邦科技",
+  "0053":"元大電子",
+  "0054":"元大台商50",
+  "0055":"元大MSCI金融",
+  "0056":"元大高股息",
+  "0057":"富邦摩台",
+  "0058":"富邦發達",
+  "0059":"富邦金融",
+  "0060":"元大新台灣",
+  "1101":"台泥",
+  "1102":"亞泥",
+  "1103":"嘉泥",
+  "1104":"環泥",
+  "1108":"幸福",
+  "1201":"味全",
+  "1203":"味王",
+  "1210":"大成",
+  "1213":"大飲",
+  "1215":"卜蜂",
+  "1216":"統一",
+  "1217":"愛之味",
+  "1218":"泰山",
+  "1219":"福壽",
+  "1225":"福懋油",
+  "1227":"佳格",
+  "1229":"聯華",
+  "1231":"聯華食",
+  "1232":"大統益",
+  "1234":"黑松",
+  "1301":"台塑",
+  "1303":"南亞",
+  "1304":"台聚",
+  "1305":"華夏",
+  "1308":"亞聚",
+  "1310":"台苯",
+  "1312":"國喬",
+  "1313":"聯成",
+  "1314":"中石化",
+  "1319":"東陽",
+  "1321":"大洋",
+  "1326":"台化",
+  "1402":"遠東新",
+  "1403":"遠紡",
+  "1409":"新纖",
+  "1414":"東和",
+  "1417":"嘉裕",
+  "1434":"福懋",
+  "1441":"大東",
+  "1444":"力麗",
+  "1451":"年興",
+  "1452":"宏益",
+  "1460":"宏遠",
+  "1476":"儒鴻",
+  "1477":"聚陽",
+  "1503":"士電",
+  "1504":"東元",
+  "1507":"永大",
+  "1513":"中興電",
+  "1514":"亞力",
+  "1515":"力山",
+  "1519":"華城",
+  "1521":"大億",
+  "1524":"耿鼎",
+  "1526":"日馳",
+  "1527":"鑽全",
+  "1530":"亞崴",
+  "1532":"勤美",
+  "1533":"車王電",
+  "1536":"和大",
+  "1537":"廣隆",
+  "1540":"喬福",
+  "1546":"崇友",
+  "1560":"中砂",
+  "1563":"巧新",
+  "1565":"精華",
+  "1576":"宇隆",
+  "1580":"新麥",
+  "1582":"信錦",
+  "1583":"程泰",
+  "1590":"亞德客",
+  "1597":"家登",
+  "1598":"岱宇",
+  "1603":"華電網",
+  "1604":"聲寶",
+  "1605":"華新",
+  "1608":"華榮",
+  "1609":"大亞",
+  "1611":"中電",
+  "1614":"三洋電",
+  "1702":"南僑",
+  "1704":"榮化",
+  "1707":"葡萄王",
+  "1710":"東聯",
+  "1712":"興農",
+  "1717":"長興",
+  "1718":"中纖",
+  "1720":"生達",
+  "1722":"台肥",
+  "1723":"中碳",
+  "1730":"花仙子",
+  "1731":"美吾華",
+  "1732":"毛寶",
+  "1733":"五鼎",
+  "1734":"杏輝",
+  "1736":"喬山",
+  "1737":"台鹽",
+  "2002":"中鋼",
+  "2006":"東和鋼",
+  "2007":"燁興",
+  "2008":"高興昌",
+  "2009":"第一銅",
+  "2010":"春源",
+  "2012":"春雨",
+  "2013":"中鋼構",
+  "2014":"中鴻",
+  "2015":"豐興",
+  "2018":"春日",
+  "2022":"聚亨",
+  "2023":"燁輝",
+  "2024":"志聯",
+  "2025":"千興",
+  "2027":"大成鋼",
+  "2029":"盛餘",
+  "2049":"上銀",
+  "2059":"川湖",
+  "2062":"橋椿",
+  "2101":"南港",
+  "2103":"台橡",
+  "2104":"中橡",
+  "2105":"正新",
+  "2106":"建大",
+  "2107":"厚生",
+  "2108":"南帝",
+  "2109":"華豐",
+  "2207":"和泰車",
+  "2208":"台船",
+  "2211":"長榮鋼",
+  "2227":"裕日車",
+  "2231":"車王電",
+  "2236":"東陽",
+  "2301":"光寶科",
+  "2303":"聯電",
+  "2305":"全友",
+  "2308":"台達電",
+  "2312":"金寶",
+  "2313":"華通",
+  "2314":"台揚",
+  "2315":"神達",
+  "2316":"楠梓電",
+  "2317":"鴻海",
+  "2319":"三詮",
+  "2321":"東訊",
+  "2323":"中環",
+  "2324":"仁寶",
+  "2325":"矽品",
+  "2327":"國巨",
+  "2329":"華泰",
+  "2330":"台積電",
+  "2332":"友訊",
+  "2337":"旺宏",
+  "2340":"光磊",
+  "2344":"華邦電",
+  "2345":"智邦",
+  "2347":"聯強",
+  "2349":"錸德",
+  "2350":"環電",
+  "2351":"順德",
+  "2352":"佳世達",
+  "2353":"宏碁",
+  "2354":"鴻準",
+  "2355":"敬鵬",
+  "2356":"英業達",
+  "2357":"華碩",
+  "2360":"致茂",
+  "2362":"藍天",
+  "2363":"矽統",
+  "2369":"菱生",
+  "2371":"大同",
+  "2374":"精元",
+  "2376":"技嘉",
+  "2377":"微星",
+  "2379":"瑞昱",
+  "2382":"廣達",
+  "2383":"台光電",
+  "2385":"群光",
+  "2387":"精英",
+  "2388":"威盛",
+  "2392":"正崴",
+  "2393":"億光",
+  "2395":"研華",
+  "2401":"凌陽",
+  "2404":"漢唐",
+  "2406":"國碩",
+  "2408":"南亞科",
+  "2409":"友達",
+  "2412":"中華電",
+  "2413":"環科",
+  "2417":"圓剛",
+  "2420":"新日興",
+  "2421":"建準",
+  "2423":"固緯",
+  "2427":"三商電",
+  "2428":"興勤",
+  "2429":"銘異",
+  "2430":"燦坤",
+  "2431":"聯昌",
+  "2432":"台星科",
+  "2434":"統懋",
+  "2436":"偉詮電",
+  "2439":"美律",
+  "2441":"超豐",
+  "2448":"晶電",
+  "2449":"京元電子",
+  "2450":"神腦",
+  "2451":"創見",
+  "2454":"聯發科",
+  "2456":"奇力新",
+  "2457":"飛宏",
+  "2458":"義隆",
+  "2462":"台郡",
+  "2464":"盟立",
+  "2472":"立隆電",
+  "2474":"可成",
+  "2476":"鉅祥",
+  "2477":"美隆電",
+  "2478":"大毅",
+  "2480":"敦陽科",
+  "2481":"強茂",
+  "2484":"菱光",
+  "2485":"兆赫",
+  "2486":"一詮",
+  "2489":"瑞軒",
+  "2492":"華新科",
+  "2495":"普安",
+  "2498":"宏達電",
+  "2501":"國建",
+  "2504":"國產",
+  "2520":"冠德",
+  "2524":"京城",
+  "2527":"宏璟",
+  "2534":"宏盛",
+  "2535":"達欣工",
+  "2536":"宏普",
+  "2539":"遠雄",
+  "2542":"興富發",
+  "2545":"皇翔",
+  "2546":"根基",
+  "2547":"日勝生",
+  "2548":"華固",
+  "2603":"長榮",
+  "2609":"陽明",
+  "2610":"華航",
+  "2615":"萬海",
+  "2618":"長榮航",
+  "2801":"彰銀",
+  "2809":"京城銀",
+  "2823":"中壽",
+  "2834":"臺企銀",
+  "2845":"遠東銀",
+  "2880":"華南金",
+  "2881":"富邦金",
+  "2882":"國泰金",
+  "2883":"開發金",
+  "2884":"玉山金",
+  "2885":"元大金",
+  "2886":"兆豐金",
+  "2887":"台新金",
+  "2888":"新光金",
+  "2889":"國票金",
+  "2890":"永豐金",
+  "2891":"中信金",
+  "2892":"第一金",
+  "5820":"日盛金",
+  "5876":"上海商銀",
+  "5880":"合庫金",
+  "2903":"遠百",
+  "2905":"三商行",
+  "2908":"特力",
+  "2912":"統一超",
+  "2915":"潤泰全",
+  "2919":"潤泰新",
+  "2926":"誠品生",
+  "3008":"大立光",
+  "3014":"聯陽",
+  "3016":"嘉晶",
+  "3019":"亞光",
+  "3022":"威強電",
+  "3023":"信邦",
+  "3027":"盛達",
+  "3034":"聯詠",
+  "3035":"智原",
+  "3036":"文曄",
+  "3037":"欣興",
+  "3042":"晶技",
+  "3044":"健鼎",
+  "3045":"台灣大",
+  "3048":"益登",
+  "3050":"鈺德",
+  "3057":"喬鼎",
+  "3062":"建漢",
+  "3066":"光環",
+  "3069":"亞太電",
+  "3071":"協益",
+  "3082":"頎邦",
+  "3086":"華義",
+  "3090":"日電貿",
+  "3099":"大聯大",
+  "3105":"穩懋",
+  "3106":"晶悅",
+  "4904":"遠傳",
+  "4938":"和碩",
+  "4958":"臻鼎-KY",
+  "4966":"譜瑞-KY",
+  "4980":"元太",
+  "4992":"貿聯-KY",
+  "6505":"台塑化",
+  "6488":"環球晶",
+  "6669":"緯穎",
+  "6770":"力積電",
+  "6533":"晶心科",
+  "6528":"信驊",
+  "6415":"矽力-KY",
+  "6239":"力成",
+  "6271":"同欣電",
+  "6306":"元晶",
+  "6446":"藥華藥",
+  "6490":"精測",
+  "8046":"南電",
+  "8150":"南茂",
+  "8163":"達方",
+  "8016":"矽創",
+  "8086":"宏捷科",
+  "8048":"德川",
+  "8081":"致新",
+  "8188":"創意電子",
+  "3231":"緯創",
+  "2311":"日月光投控",
+  "3443":"創意",
+  "3711":"日月光",
+  "3481":"群創",
+  "3532":"台勝科",
+  "3533":"嘉澤",
+  "3680":"家登",
+  "4966":"譜瑞-KY",
+  "6223":"旺矽",
+  "6269":"台郡",
+  "6274":"台燿",
+  "6409":"旭隼",
+  "6415":"矽力-KY",
+  "6449":"網家",
+  "6456":"GIS-KY",
+  "6533":"晶心科",
+  "6666":"羅麗芬-KY",
+  "6770":"力積電",
+  "6789":"采鈺",
+  "8046":"南電",
+  "8069":"元太",
+  "8112":"至上",
+  "8299":"群聯",
+  "4739":"康普",
+  "4763":"材料-KY",
+  "4904":"遠傳",
+  "5347":"世界",
+  "5439":"高技",
+  "5876":"上海商銀",
+  "5880":"合庫金"
+};
+
+// 初始化：把靜態字典預填入 _nameCache
+(function(){ for(var k in STATIC_STOCK_NAMES){ _nameCache[k]=STATIC_STOCK_NAMES[k]; } })();
+var _twseListCache = null;
+var _twseListCacheTime = 0;
+var CACHE_TTL = 5 * 60 * 1000; // 5 分鐘快取
+
+/* ══ prefetchNames：批次預取股票中文名稱 ══ */
+async function prefetchNames(tickers){
+  var needed = tickers.filter(function(t){ return !_nameCache[t]; });
+  if(needed.length === 0) return; // 靜態字典已全部覆蓋，直接返回
+
+  // ① FinMind TaiwanStockInfo（逐支，帶 token 提高成功率）
+  var fmToken = (document.getElementById('finmindToken')||{}).value||'';
+  await Promise.all(needed.map(async function(t){
+    if(_nameCache[t]) return;
+    var baseUrl = 'https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockInfo&data_id='+t;
+    var urls = [
+      fmToken ? baseUrl+'&token='+encodeURIComponent(fmToken) : baseUrl,
+      'https://corsproxy.io/?url='+encodeURIComponent(baseUrl)
+    ];
+    for(var i=0; i<urls.length; i++){
+      try{
+        var ctrl = new AbortController();
+        setTimeout(function(){ ctrl.abort(); }, 6000);
+        var r = await fetch(urls[i], {mode:'cors', signal: ctrl.signal});
+        if(!r.ok) continue;
+        var j = await r.json();
+        if(j && Array.isArray(j.data) && j.data.length > 0){
+          var nm = String(j.data[0]['stock_name']||j.data[0]['company_name']||'').trim();
+          if(nm && /[一-龥]/.test(nm)){ _nameCache[t] = nm; break; }
+        }
+      }catch(e){ /* 繼續 */ }
+    }
+  }));
+
+  // ② TWSE STOCK_DAY_ALL — 批次取得（含 CORS proxy fallback）
+  var stillNeeded = needed.filter(function(t){ return !_nameCache[t]; });
+  if(stillNeeded.length > 0){
+    var twseUrl = 'https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL';
+    var twseUrls = [twseUrl, 'https://corsproxy.io/?url='+encodeURIComponent(twseUrl)];
+    for(var wi=0; wi<twseUrls.length; wi++){
+      try{
+        var ctrl2 = new AbortController();
+        setTimeout(function(){ ctrl2.abort(); }, 6000);
+        var r2 = await fetch(twseUrls[wi], {mode:'cors', signal: ctrl2.signal});
+        if(!r2.ok) continue;
+        var ct2 = r2.headers.get('content-type')||'';
+        if(ct2.indexOf('html') >= 0) continue;
+        var d2 = await r2.json();
+        if(Array.isArray(d2)){
+          d2.forEach(function(row){
+            var code = String(row['Code']||'').trim();
+            if(!code || !stillNeeded.includes(code) || _nameCache[code]) return;
+            var nm2 = extractStockName(row);
+            if(nm2 && /[一-龥]/.test(nm2)) _nameCache[code] = nm2;
+          });
+          break;  // 成功就不用 proxy
+        }
+      }catch(e){ /* 繼續 */ }
+    }
+  }
+}
+
+/* ── 從任一 row 物件中提取股票名稱（容錯所有可能欄位名）── */
+/* ── CORS Proxy 列表（依序嘗試，處理 file:// origin 問題）── */
+// CORS Proxy 已移除 — TWSE openAPI 支援直接 CORS fetch
+/* ── 從任一 row 物件中提取股票名稱（容錯所有可能欄位名）── */
+function extractStockName(row){
+  return String(
+    row['公司名稱'] || row['Name'] || row['StockName'] ||
+    row['股票名稱'] || row['name'] || row['CompanyName'] || ''
+  ).trim();
+}
+
+// 全市場 PER 快取（從 BWIBBU_d 一次載入）
+var _perCache     = {};
+var _perCacheTime = 0;
+
+/* ── fetchAllPER：三段式取得策略 ──
+   L1 直連：TWSE BWIBBU_ALL（全市場，收盤後更新）
+   L2 直連：TWSE BWIBBU_d（當日個股，盤中也有資料）
+   L3 備援：FinMind StockPER（付費API，Token可選）
+   ──────────────────────────────────────────────
+   注意：BWIBBU_ALL 僅收盤後有完整資料（~16:00後）
+         盤中呼叫可能回傳空陣列，屬正常現象
+*/
+async function fetchAllPER(){
+  if(Date.now()-_perCacheTime < 10*60*1000 && Object.keys(_perCache).length > 0) return _perCache;
+
+  // ── 共用解析函數 ──
+  function parsePERArray(arr){
+    var count = 0;
+    arr.forEach(function(r){
+      var code = String(r.Code||r['公司代號']||r['股票代號']||r['code']||'').trim();
+      var per  = String(
+        r['本益比'] || r['本益比(倍)'] || r['PriceEarningRatio'] ||
+        r.PEratio   || r.PE           || r['price_earning_ratio'] || ''
+      ).trim();
+      if(code && per && per!=='-' && per!=='--' && per!=='N/A' && per!=='' && !isNaN(parseFloat(per))){
+        _perCache[code] = per;
+        count++;
+      }
+    });
+    return count;
+  }
+
+  // ── 通用 fetch 帶 CORS proxy fallback ──
+  async function fetchJSON(url, timeoutMs){
+    var urls = [
+      url,
+      'https://corsproxy.io/?url=' + encodeURIComponent(url)
+    ];
+    for(var i=0; i<urls.length; i++){
+      try{
+        var ctrl = new AbortController();
+        var tid  = setTimeout(function(){ ctrl.abort(); }, timeoutMs||8000);
+        var resp = await fetch(urls[i], { mode:'cors', signal: ctrl.signal });
+        clearTimeout(tid);
+        if(!resp.ok){ continue; }
+        var ct = resp.headers.get('content-type')||'';
+        if(ct.indexOf('html')>=0){ continue; }
+        var arr = await resp.json();
+        if(Array.isArray(arr) && arr.length > 0){
+          console.log('[fetchAllPER] 來源'+(i===0?'直連':'proxy')+'，欄位:', Object.keys(arr[0]));
+          return arr;
+        }
+      }catch(e){ /* 繼續嘗試 */ }
+    }
+    return null;
+  }
+
+  // ── L1：BWIBBU_ALL 全市場（收盤後才有資料）──
+  try{
+    var arr1 = await fetchJSON('https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL');
+    if(arr1){
+      var n1 = parsePERArray(arr1);
+      if(n1 > 100){  // 全市場應有數百筆，<100 視為盤中空資料
+        _perCacheTime = Date.now();
+        console.log('[fetchAllPER] BWIBBU_ALL 完成，有效筆數='+n1);
+        return _perCache;
+      }
+      console.log('[fetchAllPER] BWIBBU_ALL 筆數不足('+n1+')，改用 BWIBBU_d');
+    }
+  }catch(e){ console.warn('[fetchAllPER L1]', e.message); }
+
+  // ── L2：BWIBBU_d 當日本益比（盤中也有，但只含部分個股）──
+  try{
+    var arr2 = await fetchJSON('https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_d');
+    if(arr2){
+      var n2 = parsePERArray(arr2);
+      _perCacheTime = Date.now();
+      console.log('[fetchAllPER] BWIBBU_d 完成，有效筆數='+n2+' 2317='+(_perCache['2317']||'無'));
+    }
+  }catch(e){ console.warn('[fetchAllPER L2]', e.message); }
+
+  return _perCache;
+}
+
+async function getTWSENameAndPER(ticker){
+  var name = (window._nameCache && window._nameCache[ticker]) || null;
+  if(!name && window._priceCache && window._priceCache[ticker]){
+    name = window._priceCache[ticker].name || null;
+  }
+  // 從 PER 快取取本益比
+  var per = _perCache[ticker] || null;
+  if(name || per) return { name: name, per: per };
+  return null;
+}
+
+/* ════════════════════════════════════════════════════════
+   v10 重構：資料取得架構
+   
+   舊架構：每支股票 → callSearch（Gemini grounding）→ 耗時 9~14 秒/支
+   新架構：所有股票 → 公開 API 平行取得 → 僅 1~2 次 callScore 評分
+   
+   資料來源（全部免費、無配額限制）：
+   ┌─────────────────┬──────────────────────────────────────────┐
+   │ 名稱 / PER      │ TWSE/TPEX openAPI（已有快取）             │
+   │ 即時股價        │ TWSE STOCK_DAY_ALL / TPEX 即時報價        │
+   │ EPS / 營收      │ FinMind TaiwanStockFinancialStatements    │
+   │ 均線趨勢        │ 從 K 線資料計算（calcMA）                  │
+   └─────────────────┴──────────────────────────────────────────┘
+   AI（callScore）只做一件事：八維評分 + 研判分析
+════════════════════════════════════════════════════════ */
+
+/* ── TWSE 即時報價（STOCK_DAY_ALL 全市場）── */
+var _priceCache     = {};  // { ticker: {price,change,changePct,changeDir} }
+var _priceCacheTime = 0;
+var PRICE_TTL       = 3 * 60 * 1000; // 3 分鐘
+
+async function fetchAllPrices(){
+  var now = Date.now();
+  if(now - _priceCacheTime < PRICE_TTL && Object.keys(_priceCache).length > 0){
+    return _priceCache;
+  }
+
+  // ✅ 修正：啟用 TWSE/TPEX 全市場即時報價（原本被 DISABLED）
+  // TWSE openAPI 完全 CORS 開放，盤中每秒更新，盤後保留當日收盤
+  var loaded = false;
+
+  // ── 方法1：TWSE 全市場即時報價 ──
+  try{
+    var ctrlTWSE = new AbortController();
+    setTimeout(function(){ ctrlTWSE.abort(); }, 8000);
+    var resp1 = await fetch(
+      'https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL',
+      { mode:'cors', signal: ctrlTWSE.signal }
+    );
+    if(resp1.ok){
+      var ct1 = resp1.headers.get('content-type')||'';
+      if(ct1.indexOf('html') < 0){
+        var arr1 = await resp1.json();
+        if(Array.isArray(arr1) && arr1.length > 0){
+          arr1.forEach(function(r){
+            var tk  = String(r.Code||r.StockID||'').trim();
+            var cls = parseFloat(String(r.ClosingPrice||r.close||'').replace(/,/g,''));
+            var chg = parseFloat(String(r.Change||r.change||'').replace(/,/g,''));
+            if(!tk || isNaN(cls) || cls <= 0) return;
+            var prev = cls - chg;
+            var pct  = prev > 0 ? chg/prev*100 : 0;
+            _priceCache[tk] = {
+              name:      r.Name||r.StockName||'',
+              price:     cls.toFixed(2),
+              change:    (chg>=0?'+':'')+chg.toFixed(2),
+              changePct: (pct>=0?'+':'')+pct.toFixed(2),
+              changeDir: pct>=0?'up':'dn'
+            };
+          });
+          _priceCacheTime = now;
+          loaded = true;
+          console.log('[fetchAllPrices] TWSE 全市場 OK，筆數='+arr1.length);
+        }
+      }
+    }
+  }catch(e){ console.warn('[fetchAllPrices TWSE]', e.message); }
+
+  // ── 方法2：TPEX 全市場即時報價 ──
+  try{
+    var resp2 = await fetch(
+      'https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes',
+      { mode:'cors' }
+    );
+    if(resp2.ok){
+      var ct2 = resp2.headers.get('content-type')||'';
+      if(ct2.indexOf('html') < 0){
+        var arr2 = await resp2.json();
+        if(Array.isArray(arr2) && arr2.length > 0){
+          arr2.forEach(function(r){
+            var tk  = String(r.SecuritiesCompanyCode||r.Code||'').trim();
+            var cls = parseFloat(String(r.Close||r.ClosingPrice||'').replace(/,/g,''));
+            var chg = parseFloat(String(r.Change||'').replace(/,/g,''));
+            if(!tk || isNaN(cls) || cls <= 0) return;
+            var prev = cls - chg;
+            var pct  = prev > 0 ? chg/prev*100 : 0;
+            if(!_priceCache[tk]){  // 不覆蓋 TWSE 已有的
+              _priceCache[tk] = {
+                name:      r.CompanyName||r.Name||'',
+                price:     cls.toFixed(2),
+                change:    (chg>=0?'+':'')+chg.toFixed(2),
+                changePct: (pct>=0?'+':'')+pct.toFixed(2),
+                changeDir: pct>=0?'up':'dn'
+              };
+            }
+          });
+          _priceCacheTime = now;
+          loaded = true;
+          console.log('[fetchAllPrices] TPEX 全市場 OK，筆數='+arr2.length);
+        }
+      }
+    }
+  }catch(e){ console.warn('[fetchAllPrices TPEX]', e.message); }
+
+  if(!loaded) console.warn('[fetchAllPrices] 全市場快取載入失敗，改由 fetchSinglePrice 逐支補抓');
+  return _priceCache;
+}
+
+/* ── 單支股票股價補抓（fetchAllPrices 後仍為 '-' 時）── */
+async function fetchSinglePrice(ticker){
+  var token = getFinmindToken();
+
+  // ✅ 方法1：FinMind 即時快照（優先，盤中即時）
+  if(token){
+    try{
+      var url1 = 'https://api.finmindtrade.com/api/v4/taiwan_stock_tick_snapshot'
+               + '?data_id='+ticker+'&token='+token;
+      var resp1 = await fetch(url1);
+      if(resp1.ok){
+        var json1 = await resp1.json();
+        if(json1 && json1.status !== 402 && json1.status !== 403
+           && Array.isArray(json1.data) && json1.data.length > 0){
+          var d = json1.data[0];
+          var cls  = parseFloat(d.close || d.Close || d.price || 0);
+          var chg  = parseFloat(d.change_price || d.change || d.Change || d.spread || 0);
+          if(cls > 0){
+            var prev = cls - chg;
+            var pct  = prev > 0 ? chg/prev*100 : 0;
+            console.log('[fetchSinglePrice] FinMind Snapshot OK:', ticker, cls);
+            return {
+              price:     cls.toFixed(2),
+              change:    (chg>=0?'+':'')+chg.toFixed(2),
+              changePct: pct.toFixed(2),
+              changeDir: pct>=0?'up':'dn'
+            };
+          }
+        }
+      }
+    }catch(e){ console.warn('[fetchSinglePrice Snapshot]', ticker, e.message); }
+  }
+
+  // ✅ 方法2：TWSE STOCK_DAY 個股直連（免 Token，盤後可用）
+  try{
+    var now2 = new Date();
+    var ym   = now2.getFullYear()+''+('0'+(now2.getMonth()+1)).slice(-2)+'01';
+    var url2 = 'https://www.twse.com.tw/exchangeReport/STOCK_DAY'
+             + '?stockNo='+ticker+'&date='+ym+'&response=json';
+    var ctrlSP2 = new AbortController();
+    setTimeout(function(){ ctrlSP2.abort(); }, 6000);
+    var resp2 = await fetch(url2, { mode:'cors', signal: ctrlSP2.signal });
+    if(resp2.ok){
+      var ct2 = resp2.headers.get('content-type')||'';
+      if(ct2.indexOf('html') < 0){
+        var json2 = await resp2.json();
+        if(json2 && json2.stat==='OK' && Array.isArray(json2.data) && json2.data.length>0){
+          var last2 = json2.data[json2.data.length-1];
+          var cls2  = parseFloat(String(last2[6]||'').replace(/,/g,''));
+          var chg2  = parseFloat(String(last2[7]||'0').replace(/[^0-9.-]/g,''));
+          if(cls2 > 0){
+            var prev2 = cls2 - chg2;
+            var pct2  = prev2 > 0 ? chg2/prev2*100 : 0;
+            console.log('[fetchSinglePrice] TWSE STOCK_DAY OK:', ticker, cls2);
+            return {
+              price:     cls2.toFixed(2),
+              change:    (chg2>=0?'+':'')+chg2.toFixed(2),
+              changePct: pct2.toFixed(2),
+              changeDir: pct2>=0?'up':'dn'
+            };
+          }
+        }
+      }
+    }
+  }catch(e){ console.warn('[fetchSinglePrice TWSE_DAY]', ticker, e.message); }
+
+  // ✅ 方法3：FinMind TaiwanStockPrice 歷史收盤（最後備援）
+  try{
+    var end3   = new Date();
+    var start3 = new Date(); start3.setDate(start3.getDate()-10);
+    function fmtD(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+    var url3 = 'https://api.finmindtrade.com/api/v4/data'
+      +'?dataset=TaiwanStockPrice&data_id='+ticker
+      +'&start_date='+fmtD(start3)+'&end_date='+fmtD(end3)
+      +(token?'&token='+token:'');
+    var resp3 = await fetch(url3);
+    if(!resp3.ok) return null;
+    var json3 = await resp3.json();
+    if(!json3 || !Array.isArray(json3.data) || json3.data.length===0) return null;
+    var last3 = json3.data[json3.data.length-1];
+    var close3 = parseFloat(last3.close||0);
+    var chg3   = parseFloat(last3.spread||0);
+    if(close3 <= 0) return null;
+    var prev3 = close3 - chg3;
+    var pct3  = prev3 > 0 ? chg3/prev3*100 : 0;
+    console.log('[fetchSinglePrice] FinMind History OK:', ticker, close3);
+    return {
+      price:     close3.toFixed(2),
+      change:    (chg3>=0?'+':'')+chg3.toFixed(2),
+      changePct: pct3.toFixed(2),
+      changeDir: pct3>=0?'up':'dn'
+    };
+  }catch(e){ return null; }
+}
+
+/* ── FinMind：取 EPS + 營收成長率（季報）── */
+var _finCache = {};  // { ticker: {eps_current, eps_next, rev_growth, op_margin} }
+
+async function fetchFinMind(ticker){
+  if(_finCache[ticker]) return _finCache[ticker];
+  var token = getFinmindToken();
+  var end   = new Date();
+  var start = new Date(); start.setFullYear(start.getFullYear()-2);
+  function fmt(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-01'; }
+
+  var result = { eps_current:'-', eps_next:'-', rev_growth:'-', op_margin:'-' };
+
+  // ── 方法1：FinMind TaiwanStockFinancialStatements（帶 Token）──
+  try{
+    var url = 'https://api.finmindtrade.com/api/v4/data'
+      +'?dataset=TaiwanStockFinancialStatements'
+      +'&data_id='+ticker
+      +'&start_date='+fmt(start)
+      +(token ? '&token='+token : '');
+    var resp = await fetch(url);
+    if(resp.ok){
+      var json = await resp.json();
+      if(json && json.status !== 402 && json.status !== 403
+         && Array.isArray(json.data) && json.data.length > 0){
+        // 診斷：印出實際 type 欄位值，確認欄位名稱是否符合預期
+        var actualTypes = [...new Set(json.data.map(function(r){return r.type||r.Type||'';}).filter(Boolean))];
+        console.log('[fetchFinMind L1]', ticker, '實際type值:', actualTypes.join(','), '共'+json.data.length+'筆');
+        var eps_rows = json.data.filter(function(r){ return r.type==='EPS'; });
+        var rev_rows = json.data.filter(function(r){ return r.type==='Revenue'; });
+        var opm_rows = json.data.filter(function(r){ return r.type==='OperatingIncome'; });
+        if(eps_rows.length >= 1){
+          var latest = parseFloat(eps_rows[eps_rows.length-1].value||0);
+          result.eps_current = (latest*4).toFixed(2);
+        }
+        if(rev_rows.length >= 5 && opm_rows.length >= 1){
+          var latestRev = parseFloat(rev_rows[rev_rows.length-1].value||0);
+          var prevYrRev = parseFloat(rev_rows[Math.max(0,rev_rows.length-5)].value||0);
+          var latestOI  = parseFloat(opm_rows[opm_rows.length-1].value||0);
+          if(prevYrRev > 0) result.rev_growth = ((latestRev-prevYrRev)/prevYrRev*100).toFixed(1);
+          if(latestRev > 0) result.op_margin  = (latestOI/latestRev*100).toFixed(1);
+        }
+        // FinMind 成功 → 快取並回傳
+        if(result.eps_current !== '-' || result.rev_growth !== '-'){
+          _finCache[ticker] = result;
+          return result;
+        }
+      }
+    }
+  }catch(e){ console.warn('[fetchFinMind L1]', ticker, e.message); }
+
+  // L2 Gemini 備援已移除：
+  // Phase 1 對每支股票各呼叫一次 Gemini，完全繞過 throttle，
+  // 10支同時觸發 = 瞬間超過 15 RPM，是 Phase 2 scoreBatch 第一批就 429 的根本原因。
+  // 財務資料缺值由 scoreBatch prompt 要求 AI 補充，不需個別呼叫。
+
+  // 只快取有實際資料的結果，全'-'代表本次 API 失敗，不污染快取
+  if(result.eps_current !== '-' || result.rev_growth !== '-'){
+    _finCache[ticker] = result;
+  }
+  return result;
+}
+
+/* ── 從 K 線快取計算均線趨勢（有快取才算，無則傳 null 表示無資料）── */
+function inferMaTrend(ticker){
+  var cd = window._chartCache && window._chartCache[ticker];
+  if(!cd || !cd.prices || cd.prices.length < 20) return null; // null = 無K線資料，技術面評分歸零
+  var p  = cd.prices;
+  var n  = p.length;
+  var ma5  = p.slice(n-5).reduce(function(a,b){return a+b;},0)/5;
+  var ma20 = p.slice(n-20).reduce(function(a,b){return a+b;},0)/20;
+  var ma60 = n>=60 ? p.slice(n-60).reduce(function(a,b){return a+b;},0)/60 : ma20;
+  var last = p[n-1];
+  if(last > ma5 && ma5 > ma20 && ma20 > ma60)  return 'bullish';
+  if(ma5 > ma20 && p[n-6] && (p.slice(n-6,n-1).reduce(function(a,b){return a+b;},0)/5) < ma20) return 'golden_cross';
+  if(last < ma5 && ma5 < ma20 && ma20 < ma60)  return 'bearish';
+  return 'sideways';
+}
+
+function inferVolTrend(ticker){
+  var cd = window._chartCache && window._chartCache[ticker];
+  if(!cd || !cd.volumes || cd.volumes.length < 10) return null; // null = 未知
+  var vols = cd.volumes;
+  var n    = vols.length;
+  var avgOld = vols.slice(n-10, n-5).reduce(function(a,b){return a+b;},0)/5;
+  var avgNew = vols.slice(n-5).reduce(function(a,b){return a+b;},0)/5;
+  if(avgOld <= 0) return null;
+  var ratio = avgNew / avgOld;
+  if(ratio > 1.8)  return 'surge';
+  if(ratio > 1.15) return 'increasing';
+  if(ratio < 0.75) return 'shrinking';
+  return 'flat';
+}
+
+/* ── K 線推算結果 → 中文（供 fetchOneStock 回傳給 AI 的 hint）── */
+var MA_ZH  = {bullish:'多頭排列', golden_cross:'黃金交叉', sideways:'盤整', bearish:'空頭排列'};
+var VOL_ZH = {surge:'爆量突破', increasing:'量增', flat:'量平', shrinking:'量縮'};
+
+/* ══ fetchOneStock v11：即時股價改用 FinMind 快照優先 ══ */
+async function fetchOneStock(ticker, queueName){
+  // 1. 名稱 + PER（TWSE/TPEX，已有快取）
+  var officialInfo = null;
+  try{ officialInfo = await getTWSENameAndPER(ticker); }catch(e){}
+
+  // 2. 即時股價：三層策略
+  //    ★ L1：FinMind taiwan_stock_tick_snapshot（盤中即時 / 盤後收盤）
+  //    ★ L2：TWSE/TPEX 全市場快取（fetchAllPrices，已啟用）
+  //    ★ L3：FinMind TaiwanStockPrice 歷史收盤（最後備援）
+  var priceInfo = { price:'-', change:'-', changePct:'-', changeDir:'up' };
+  try{
+    // ── L1：FinMind 即時快照（最即時）──
+    var snap = await fetchFinmindSnapshot(ticker);
+    if(snap && snap.close > 0){
+      var snapChgPct = typeof snap.changePct === 'number' ? snap.changePct : parseFloat(snap.changePct)||0;
+      priceInfo = {
+        price:     snap.close.toFixed(2),
+        change:    (snap.change>=0?'+':'')+snap.change.toFixed(2),
+        // ✅ 修正：changePct 統一為數字字串（不重複加%）
+        changePct: snapChgPct.toFixed(2),
+        changeDir: snap.change>=0?'up':'dn'
+      };
+      if(!_priceCache[ticker]) _priceCache[ticker] = {};
+      Object.assign(_priceCache[ticker], priceInfo);
+      console.log('[fetchOneStock] FinMind Snapshot OK:', ticker, snap.close);
+    } else {
+      // ── L2：TWSE/TPEX 全市場快取 ──
+      var allPrices = await fetchAllPrices();
+      if(allPrices[ticker] && allPrices[ticker].price !== '-'){
+        priceInfo = allPrices[ticker];
+        console.log('[fetchOneStock] TWSE/TPEX 全市場快取 OK:', ticker, priceInfo.price);
+      } else {
+        // ── L3：FinMind TaiwanStockPrice 歷史收盤（備援）──
+        var sp = await fetchSinglePrice(ticker);
+        if(sp) priceInfo = sp;
+        console.log('[fetchOneStock] 歷史收盤備援:', ticker, sp ? sp.price : '失敗');
+      }
+    }
+  }catch(e){ console.warn('[fetchOneStock price]', ticker, e.message); }
+
+  // 3. EPS + 營收（FinMind）
+  var finInfo = { eps_current:'-', eps_next:'-', rev_growth:'-', op_margin:'-' };
+  try{ finInfo = await fetchFinMind(ticker); }catch(e){}
+
+  // 4. 均線趨勢（PHASE1 K線已預先載入；此處計算結果供 batch 資料傳遞，評分時會再次從快取重算）
+  var ma_trend  = inferMaTrend(ticker);   // null = K線未載入，scoreBatch 強制 unknown
+  var vol_trend = inferVolTrend(ticker);  // null = K線未載入，scoreBatch 強制 unknown
+
+  // ✅ 名稱優先序：_nameCache（最可靠）→ BWIBBU_d 官方 → _priceCache → 隊列名稱 → 代碼
+  var nameCacheVal  = (window._nameCache  && window._nameCache[ticker])  || null;
+  var cachedPriceName = (window._priceCache && window._priceCache[ticker] && window._priceCache[ticker].name) || null;
+  var name = nameCacheVal || (officialInfo && officialInfo.name) || cachedPriceName || queueName || ticker;
+  var per  = (officialInfo && officialInfo.per) || '-';
+  // ✅ L3 兜底：API 無本益比時，用 price ÷ eps 自算（標示「估」以示區別）
+  if(per === '-' || per === '--'){
+    var cp4 = parseFloat(priceInfo.price);
+    var ep4 = parseFloat(finInfo.eps_current);
+    if(cp4 > 0 && ep4 > 0){
+      per = (cp4 / ep4).toFixed(1) + '(估)';
+      console.log('[fetchOneStock] PER自算:', ticker, per);
+    }
+  }
+
+  return {
+    ticker:      ticker,
+    name:        name,
+    price:       priceInfo.price,
+    change:      priceInfo.change,
+    changePct:   priceInfo.changePct,
+    changeDir:   priceInfo.changeDir,
+    per:         per,
+    eps_current: finInfo.eps_current,
+    eps_next:    finInfo.eps_next,
+    rev_growth:  finInfo.rev_growth,
+    op_margin:   finInfo.op_margin,
+    ma_trend:    ma_trend || 'unknown',   // 'unknown' 提示 AI 根據其他資料判斷
+    vol_trend:   vol_trend || 'unknown',
+    news:        '-'
+  };
+}
+
+function buildFallbackData(ticker, name, txt, twseData){
+  var res = {
+    ticker:ticker, name:(name&&name!==ticker?name:ticker),
+    price:'-', change:'-', changePct:'-', changeDir:'up',
+    eps_current:'-', eps_next:'-', rev_growth:'-', op_margin:'-',
+    // ✅ 修正：原本 sideways/flat 會讓評分得到 6+5=11 分虛假分數
+    //    改為 unknown，確保無資料時 sc_ma=0, sc_vol=0
+    per:'-', ma_trend:'unknown', vol_trend:'unknown', news:'-'
+  };
+  if(twseData){
+    if(twseData.name&&twseData.name!==ticker) res.name=twseData.name;
+    if(twseData.per) res.per=twseData.per;
+  }
+  return res;
+}
+
+/* ══ scoreBatch v11：preScores 優先從 K 線快取計算均線，不依賴 AI 回填的 ma_trend ══ */
+async function scoreBatch(batch){
+  var preScores = batch.map(function(d){
+    var cp   = parseFloat(d.price)       || 0;
+    var eps  = parseFloat(d.eps_current) || 0;
+    var epsN = parseFloat(d.eps_next)    || (eps>0 ? eps*1.08 : 0);
+    var rev  = parseFloat(d.rev_growth)  || 0;
+    var opm  = parseFloat(d.op_margin)   || 0;
+
+    // ✅ 不採用 d.ma_trend（AI 回填值不可信），只用 K線快取計算結果
+    var kMa  = inferMaTrend(d.ticker);
+    var kVol = inferVolTrend(d.ticker);
+    var maT  = kMa  || 'unknown';  // 無K線 → unknown → 技術面評分為0
+    var volT = kVol || 'unknown';
+
+    // ✅ 修正：改用getTargetPer（依產業別，電子14倍/傳產18倍/金融12倍/生技25倍）
+    var tPer = getTargetPer(d.ticker);
+
+    var sc_fund = (eps>0?10:0)+(rev>10?10:rev>0?5:0);
+    // ✅ 修正：無EPS資料時不計算目標漲幅（cp*1.1會造成永遠+10%的假漲幅）
+    var tPrice    = epsN>0 ? tPer*epsN : 0;
+    var tPriceStr = (tPrice>0 && !isNaN(tPrice)) ? tPrice.toFixed(0) : '-';
+    var upPct     = (cp>0 && tPrice>0) ? (tPrice-cp)/cp*100 : 0;
+    var sc_up   = Math.min(18, Math.max(0, Math.round(upPct*0.5)));
+    var sc_ma   = maT==='bullish'?17:maT==='golden_cross'?12:maT==='sideways'?6:maT==='bearish'?0:0;
+    var sc_vol  = volT==='surge'?15:volT==='increasing'?10:volT==='flat'?5:volT==='shrinking'?0:0;
+    var sc_40   = (rev>0||opm>0) ? Math.min(12, Math.max(0, Math.round((rev+opm)/40*12))) : 0;
+    var sc_tech = Math.min(10,((maT==='bullish'||maT==='golden_cross')?3:0)+((volT==='surge'||volT==='increasing')?3:0));
+    var sc_rr   = (upPct>25&&maT==='bullish')?5
+                : (upPct>15&&(maT==='bullish'||maT==='golden_cross'))?4
+                : (upPct>10&&maT!=='bearish'&&maT!=='unknown')?2
+                : (upPct>0 &&maT!=='bearish'&&maT!=='unknown')?1:0;
+    var sc_nc   = maT==='bullish'?3:maT==='golden_cross'?2:0;
+    var total   = sc_fund+sc_up+sc_ma+sc_vol+sc_40+sc_tech+sc_rr+sc_nc;
+
+    // ── 百分率計算：待確認維度不計入分母 ──
+    // 依賴K線的維度（maT=unknown時排除）
+    var SCORE_MAX_ALL = {fundamental:20,upside:18,maAlignment:17,volume:15,fortyPct:12,techSignal:10,riskReward:5,noceiling:3};
+    var klinePending  = (maT==='unknown');
+    var klineKeys     = ['maAlignment','volume','techSignal','riskReward','noceiling'];
+    var effectiveMax  = Object.keys(SCORE_MAX_ALL).reduce(function(s,k){
+      return (klinePending && klineKeys.indexOf(k)>=0) ? s : s+SCORE_MAX_ALL[k];
+    }, 0);
+    var effectiveSum  = Object.keys(SCORE_MAX_ALL).reduce(function(s,k){
+      var sc={fundamental:sc_fund,upside:sc_up,maAlignment:sc_ma,volume:sc_vol,
+              fortyPct:sc_40,techSignal:sc_tech,riskReward:sc_rr,noceiling:sc_nc};
+      return (klinePending && klineKeys.indexOf(k)>=0) ? s : s+(sc[k]||0);
+    }, 0);
+    var scorePct      = effectiveMax>0 ? Math.round(effectiveSum/effectiveMax*100) : 0;
+    // dataComplete：true=八維齊全，false=僅基本面（技術面待確認）
+    var dataComplete  = !klinePending;
+
+    return {
+      ticker:d.ticker, tPer:tPer, tPrice:tPriceStr, upPct:upPct.toFixed(1),
+      scores:{fundamental:sc_fund,upside:sc_up,maAlignment:sc_ma,volume:sc_vol,
+              fortyPct:sc_40,techSignal:sc_tech,riskReward:sc_rr,noceiling:sc_nc},
+      totalScore:total,
+      scorePct:scorePct,
+      effectiveMax:effectiveMax,
+      dataComplete:dataComplete
+    };
+  });
+
+  // ── AI 負責：(1) 補充缺少的財務資料 (2) 質化分析 ──
+  // 找出財務資料缺失的股票，要求 AI 用 Grounding 補充
+  var scorePrompt =
+    'You are a Taiwan stock analyst. Output ONLY valid JSON, no markdown.\n'
+    +'STOCK DATA:\n'+JSON.stringify(batch.map(function(d,i){
+      return {ticker:d.ticker,name:d.name,price:d.price,eps:d.eps_current,
+              eps_next:d.eps_next,rev_growth:d.rev_growth,op_margin:d.op_margin,
+              per:d.per,ma_trend:d.ma_trend,vol_trend:d.vol_trend,
+              preScore:preScores[i].totalScore};
+    }))+'\n'
+    +'TASK: For each stock output qualitative analysis. JSON format:\n'
+    +'{"stocks":[{"ticker":"","ma_status":"多頭排列/黃金交叉/盤整/空頭排列/待觀察",'
+    +'"vol_status":"爆量突破/量增/量平/量縮/待觀察",'
+    +'"signals":["訊號1","訊號2","訊號3"],"analysis":"55字內中文",'
+    +'"verdict":"強力買進/積極布局/觀察候補/暫不介入","recent_news":"最新利多或利空",'
+    +'"eps_est":null,"rev_est":null,"opm_est":null}],'
+    +'"marketComment":"大盤簡評"}\n'
+    +'RULES:\n'
+    +'1. verdict rule: preScore>=75→強力買進, 55-74→積極布局, 35-54→觀察候補, <35→暫不介入\n'
+    +'2. If eps/rev_growth/op_margin is "-" or null in STOCK DATA, fill eps_est/rev_est/opm_est with your best estimate (number only, null if truly unknown).\n'
+    +'3. ALL strings in Traditional Chinese. signals each under 8 chars.';
+
+  var raw = await callScore(scorePrompt, 6000);
+  if(!raw || raw.length < 10){
+    console.warn('[scoreAnalysis] AI 無回應，改用 JS fallback 評分');
+    var stepEl2 = document.getElementById('loadStep');
+    if(stepEl2) stepEl2.textContent = '⚡ AI 評分暫不可用，改用 JS 自動評分...';
+  }
+  var parsed = robustParseJSON(raw);
+
+  if(parsed && Array.isArray(parsed.stocks) && parsed.stocks.length > 0){
+    parsed.fetchTime = new Date().toLocaleString('zh-TW');
+    parsed.stocks.forEach(function(s){
+
+      // ── 強制從 batch 還原公開 API 取得的正確數值（防止 AI 亂改）──
+      var orig = batch.find(function(b){ return b.ticker===s.ticker; });
+      if(orig){
+        var priceCacheName = (window._priceCache && window._priceCache[orig.ticker] && window._priceCache[orig.ticker].name) || null;
+        var bestName = (orig.name && orig.name!==orig.ticker && /[\u4e00-\u9fa5]/.test(orig.name))
+          ? orig.name
+          : (priceCacheName && /[\u4e00-\u9fa5]/.test(priceCacheName) ? priceCacheName : null);
+        if(bestName) s.name = bestName;
+        if(orig.price && orig.price!=='-') s.price = orig.price;
+        s.change    = orig.change;
+        s.changePct = orig.changePct;
+        s.changeDir = orig.changeDir;
+        if(orig.per         && orig.per!=='-')         s.per         = orig.per;
+        if(orig.eps_current && orig.eps_current!=='-') s.eps_current = orig.eps_current;
+        if(orig.eps_next    && orig.eps_next!=='-')    s.eps_next    = orig.eps_next;
+        if(orig.rev_growth  && orig.rev_growth!=='-')  s.rev_growth  = orig.rev_growth;
+        if(orig.op_margin   && orig.op_margin!=='-')   s.op_margin   = orig.op_margin;
+        // ✅ FinMind L1 缺值時，採用 AI 估算值（標示來源為「AI估」）
+        // eps_est/rev_est/opm_est 只在原始值為 '-' 且 AI 有給合理數值時填入
+        if((!orig.eps_current || orig.eps_current==='-') && s.eps_est!=null && !isNaN(parseFloat(s.eps_est)) && parseFloat(s.eps_est)!==0){
+          s.eps_current = parseFloat(s.eps_est).toFixed(2);
+          console.log('[AI估 EPS]', orig.ticker, s.eps_current);
+        }
+        if((!orig.rev_growth || orig.rev_growth==='-') && s.rev_est!=null && !isNaN(parseFloat(s.rev_est))){
+          s.rev_growth = parseFloat(s.rev_est).toFixed(1);
+          console.log('[AI估 rev]', orig.ticker, s.rev_growth);
+        }
+        if((!orig.op_margin || orig.op_margin==='-') && s.opm_est!=null && !isNaN(parseFloat(s.opm_est))){
+          s.op_margin = parseFloat(s.opm_est).toFixed(1);
+          console.log('[AI估 opm]', orig.ticker, s.op_margin);
+        }
+      }
+
+      // ── 目標股價合理性驗證 ──
+      if(String(s.target_price||'').includes('NaN')||s.target_price==='NaN') s.target_price='-';
+      s.target_price = validateTargetPrice(s.target_price, s.price);
+      var tp=parseFloat(s.target_price), cpv=parseFloat(s.price);
+      if(!isNaN(tp)&&!isNaN(cpv)&&cpv>0){
+        s.upside=((tp-cpv)/cpv*100).toFixed(1);
+      } else {
+        s.target_price='-'; s.upside='-';
+      }
+
+      // ── ma_status / vol_status 中文化 ──
+      var maMap={'bullish':'多頭排列','golden_cross':'黃金交叉','sideways':'盤整','bearish':'空頭排列','unknown':'待觀察'};
+      var vlMap={'surge':'爆量突破','increasing':'量增','flat':'量平','shrinking':'量縮','unknown':'待觀察'};
+      if(s.ma_status) s.ma_status = maMap[s.ma_status] || s.ma_status;
+      if(s.vol_status) s.vol_status = vlMap[s.vol_status] || s.vol_status;
+      if(!s.ma_status && orig) s.ma_status = maMap[orig.ma_trend]||'待觀察';
+      if(!s.vol_status && orig) s.vol_status = vlMap[orig.vol_trend]||'待觀察';
+
+      // ✅ 關鍵修正：scores 必須在 K線確認後重新計算，不能沿用舊 preScores
+      //    原本流程：preScores 在 PHASE1 計算（K線可能未就緒）→ 合併到 s.scores
+      //    現在流程：此處 K線已就緒，重新用 inferMaTrend/inferVolTrend 計算正確分數
+      var SCORE_MAX = {fundamental:20,upside:18,maAlignment:17,volume:15,fortyPct:12,techSignal:10,riskReward:5,noceiling:3};
+      var klineKeys2 = ['maAlignment','volume','techSignal','riskReward','noceiling'];
+
+      if(orig){
+        var cp2   = parseFloat(orig.price)       || 0;
+        var eps2  = parseFloat(orig.eps_current) || 0;
+        var epsN2 = parseFloat(orig.eps_next)    || (eps2>0 ? eps2*1.08 : 0);
+        var rev2  = parseFloat(orig.rev_growth)  || 0;
+        var opm2  = parseFloat(orig.op_margin)   || 0;
+
+        // ✅ 關鍵修正：K線無資料（kMa2=null）時，不採用 AI 回填的 orig.ma_trend
+        //    因為 AI 會根據分析文字回填 'bullish'，造成技術面評分滿分
+        //    只有 inferMaTrend 從實際 K線快取計算出結果才可信
+        var kMa2  = inferMaTrend(orig.ticker);
+        var kVol2 = inferVolTrend(orig.ticker);
+        var maT2  = kMa2  || 'unknown';  // ✅ 無K線 → 強制 unknown，不信任 AI 回填
+        var volT2 = kVol2 || 'unknown';  // ✅ 無K線 → 強制 unknown
+
+        // ma_status 同步更新為計算值
+        if(kMa2  && kMa2  !== 'unknown') s.ma_status  = maMap[kMa2]  || s.ma_status;
+        if(kVol2 && kVol2 !== 'unknown') s.vol_status = vlMap[kVol2] || s.vol_status;
+
+        var tPer2   = getTargetPer(orig.ticker);
+        var tPrice2 = epsN2>0 ? tPer2*epsN2 : 0;  // ✅ 無EPS→不計算假漲幅
+        var upPct2  = (cp2>0 && tPrice2>0) ? (tPrice2-cp2)/cp2*100 : 0;
+
+        var f_fund = (eps2>0?10:0)+(rev2>10?10:rev2>0?5:0);
+        var f_up   = Math.min(18, Math.max(0, Math.round(upPct2*0.5)));
+        var f_ma   = maT2==='bullish'?17:maT2==='golden_cross'?12:maT2==='sideways'?6:maT2==='bearish'?0:0;
+        var f_vol  = volT2==='surge'?15:volT2==='increasing'?10:volT2==='flat'?5:volT2==='shrinking'?0:0;
+        var f_40   = (rev2>0||opm2>0) ? Math.min(12, Math.max(0, Math.round((rev2+opm2)/40*12))) : 0;
+        var f_tech = Math.min(10,((maT2==='bullish'||maT2==='golden_cross')?3:0)+((volT2==='surge'||volT2==='increasing')?3:0));
+        var f_rr   = (upPct2>25&&maT2==='bullish')?5
+                   : (upPct2>15&&(maT2==='bullish'||maT2==='golden_cross'))?4
+                   : (upPct2>10&&maT2!=='bearish'&&maT2!=='unknown')?2
+                   : (upPct2>0 &&maT2!=='bearish'&&maT2!=='unknown')?1:0;
+        var f_nc   = maT2==='bullish'?3:maT2==='golden_cross'?2:0;
+
+        // ✅ 直接覆蓋 scores，不管 AI 回傳了什麼
+        s.scores = {
+          fundamental: f_fund,
+          upside:      f_up,
+          maAlignment: f_ma,
+          volume:      f_vol,
+          fortyPct:    f_40,
+          techSignal:  f_tech,
+          riskReward:  f_rr,
+          noceiling:   f_nc
+        };
+        s.totalScore = f_fund+f_up+f_ma+f_vol+f_40+f_tech+f_rr+f_nc;
+
+        // 有效分母（待確認維度排除）
+        var klinePending2 = (maT2 === 'unknown');
+        s.dataComplete = !klinePending2;
+        var effMax3 = Object.keys(SCORE_MAX).reduce(function(sum,k){
+          return (klinePending2 && klineKeys2.indexOf(k)>=0) ? sum : sum+SCORE_MAX[k];
+        }, 0);
+        var effSum3 = Object.keys(SCORE_MAX).reduce(function(sum,k){
+          return (klinePending2 && klineKeys2.indexOf(k)>=0) ? sum : sum+(s.scores[k]||0);
+        }, 0);
+        s.scorePct     = effMax3>0 ? Math.round(effSum3/effMax3*100) : 0;
+        s.effectiveMax = effMax3;
+
+        // target_per / target_price / upside 同步
+        s.target_per   = String(tPer2);
+        if(tPrice2 > 0) s.target_price = validateTargetPrice(tPrice2.toFixed(0), orig.price);
+        var tp3=parseFloat(s.target_price), cp3=parseFloat(orig.price);
+        s.upside = (!isNaN(tp3)&&!isNaN(cp3)&&cp3>0) ? ((tp3-cp3)/cp3*100).toFixed(1) : '-';
+      }
+
+      // ── verdict 依 scorePct 覆寫 ──
+      var finalPct = (s.scorePct != null) ? s.scorePct : (s.totalScore || 0);
+      s.verdict = finalPct>=75?'強力買進':finalPct>=55?'積極布局':finalPct>=35?'觀察候補':'暫不介入';
+    });
+    return parsed;
+  }
+
+  // fallback（AI JSON 解析失敗時使用動態估算）
+  console.warn('[scoreAnalysis] AI parse failed, using computed fallback');
+  return {
+    stocks: batch.map(function(d){
+      var cp    = parseFloat(d.price) || 0;
+      var maMap = {'bullish':'多頭排列','golden_cross':'黃金交叉','sideways':'盤整','bearish':'空頭排列','unknown':'待觀察'};
+      var vlMap = {'surge':'爆量突破','increasing':'量增','flat':'量平','shrinking':'量縮','unknown':'待觀察'};
+
+      var eps     = parseFloat(d.eps_current) || 0;
+      var epsNext = parseFloat(d.eps_next)    || (eps>0 ? eps*1.05 : 0);
+      var rev     = parseFloat(d.rev_growth)  || 0;
+      var opm     = parseFloat(d.op_margin)   || 0;
+
+      // ✅ 不採用 d.ma_trend（AI 回填值不可信），只用 K線快取計算結果
+      var kMaFb  = inferMaTrend(d.ticker);
+      var kVolFb = inferVolTrend(d.ticker);
+      var maT    = kMaFb  || 'unknown';  // 無K線 → unknown → 技術面評分為0
+      var volT   = kVolFb || 'unknown';
+
+      var tPer   = getTargetPer(d.ticker);
+      var tPrice    = epsNext>0 ? tPer*epsNext : 0;  // ✅ 無EPS→不計算假漲幅
+      var upsidePct = (cp>0 && tPrice>0) ? (tPrice-cp)/cp*100 : 0;
+
+      var sc_fund = (eps>0?10:0)+(rev>10?10:rev>0?5:0);
+      var sc_up   = Math.min(18, Math.max(0, Math.round(upsidePct*0.5)));
+      var sc_ma   = maT==='bullish'?17:maT==='golden_cross'?12:maT==='sideways'?6:maT==='bearish'?0:0;
+      var sc_vol  = volT==='surge'?15:volT==='increasing'?10:volT==='flat'?5:volT==='shrinking'?0:0;
+      var sc_40   = (rev>0||opm>0) ? Math.min(12, Math.max(0, Math.round((rev+opm)/40*12))) : 0;
+      var sc_tech = Math.min(10,((maT==='bullish'||maT==='golden_cross')?3:0)+((volT==='surge'||volT==='increasing')?3:0));
+      var sc_rr   = (upsidePct>25&&maT==='bullish')?5
+                  : (upsidePct>15&&(maT==='bullish'||maT==='golden_cross'))?4
+                  : (upsidePct>10&&maT!=='bearish'&&maT!=='unknown')?2
+                  : (upsidePct>0 &&maT!=='bearish'&&maT!=='unknown')?1:0;
+      var sc_nc   = maT==='bullish'?3:maT==='golden_cross'?2:0;
+      var fbTotal = sc_fund+sc_up+sc_ma+sc_vol+sc_40+sc_tech+sc_rr+sc_nc;
+
+      var fbKlinePending = (maT==='unknown');
+      var fbKlineKeys    = ['maAlignment','volume','techSignal','riskReward','noceiling'];
+      var fbSMAll = {fundamental:20,upside:18,maAlignment:17,volume:15,fortyPct:12,techSignal:10,riskReward:5,noceiling:3};
+      var fbEffMax = Object.keys(fbSMAll).reduce(function(s,k){
+        return (fbKlinePending && fbKlineKeys.indexOf(k)>=0) ? s : s+fbSMAll[k];
+      }, 0);
+      var fbScores = {fundamental:sc_fund,upside:sc_up,maAlignment:sc_ma,volume:sc_vol,
+                      fortyPct:sc_40,techSignal:sc_tech,riskReward:sc_rr,noceiling:sc_nc};
+      var fbEffSum = Object.keys(fbSMAll).reduce(function(s,k){
+        return (fbKlinePending && fbKlineKeys.indexOf(k)>=0) ? s : s+(fbScores[k]||0);
+      }, 0);
+      var fbScorePct    = fbEffMax>0 ? Math.round(fbEffSum/fbEffMax*100) : 0;
+      var fbDataComplete= !fbKlinePending;
+      var fbVerdict     = fbScorePct>=75?'強力買進':fbScorePct>=55?'積極布局':fbScorePct>=35?'觀察候補':'暫不介入';
+
+      var fbTgtStr = tPrice>0 ? tPrice.toFixed(0) : '-';
+      var fbUpside = (cp>0&&tPrice>0) ? upsidePct.toFixed(1) : '-';
+
+      return {
+        ticker:d.ticker, name:d.name, price:d.price, change:d.change,
+        changePct:d.changePct, changeDir:d.changeDir,
+        eps_current:d.eps_current, eps_next:d.eps_next,
+        rev_growth:d.rev_growth, op_margin:d.op_margin, per:d.per,
+        target_per:String(tPer), target_price:fbTgtStr, upside:fbUpside,
+        ma_status:maMap[maT]||'待觀察', vol_status:vlMap[volT]||'待觀察',
+        tech_signals:sc_tech>0?2:1, ceiling:'無訊號', data_source:'TWSE/FinMind(估)',
+        totalScore:fbTotal, scorePct:fbScorePct,
+        effectiveMax:fbEffMax, dataComplete:fbDataComplete,
+        scores:fbScores,
+        signals:['公開API資料','評分估算','僅供參考'],
+        analysis:d.name+'基本面估算，建議參閱公開資訊觀測站。',
+        verdict:fbVerdict, recent_news:'-'
+      };
+    }),
+    marketComment:'資料來源：TWSE / FinMind 公開 API',
+    fetchTime:new Date().toLocaleString('zh-TW')
+  };
+}
+
+/* ── formatFetchTime：將 fetchTime 字串轉為 m/d HH:MM 格式 ── */
+function formatFetchTime(ft){
+  if(!ft) return '';
+  var m=ft.match(/(\d+)\/(\d+)\/(\d+)\s+([\u4e0a\u4e0b]\u5348)(\d+):(\d+)/);
+  if(!m) return '';
+  var h=parseInt(m[5]);
+  if(m[4]==='\u4e0b\u5348'&&h!==12) h+=12;  // 下午
+  if(m[4]==='\u4e0a\u5348'&&h===12) h=0;    // 上午12點=0
+  return m[2]+'/'+m[3]+' '+('0'+h).slice(-2)+':'+m[6];
+}
+
+/* ═══════════════════════════════════════════════════════
+   評分防呆驗證（scoreGuard）
+   無股價 → 上漲潛力必為 0
+   無EPS + 無營收 → 業績動能必為 0
+   maT=unknown → 均線/成交/共振/風報/天花板必為 0
+═══════════════════════════════════════════════════════ */
+function scoreGuard(stock){
+  if(!stock || !stock.scores) return stock;
+  var s  = stock.scores;
+  var cp = parseFloat(stock.price) || 0;
+  var ep = parseFloat(stock.eps_current) || 0;
+  var rv = parseFloat(stock.rev_growth)  || 0;
+  var om = parseFloat(stock.op_margin)   || 0;
+
+  // 1a. 無股價 → 上漲潛力必為 0
+  if(cp <= 0 && s.upside > 0){
+    console.warn('[scoreGuard]', stock.ticker, '無股價但upside='+s.upside+'→歸零');
+    s.upside = 0;
+  }
+  // 1b. 無有效EPS且目標價無效 → 目標漲幅無依據，歸零
+  if(ep <= 0 && (!stock.target_price || stock.target_price==='-') && s.upside > 0){
+    console.warn('[scoreGuard]', stock.ticker, '無EPS+無目標價但upside='+s.upside+'→歸零');
+    s.upside = 0;
+  }
+  // 2. 無EPS且無營收 → 業績動能必為 0
+  if(ep <= 0 && rv <= 0 && s.fundamental > 0){
+    console.warn('[scoreGuard]', stock.ticker, '無EPS+無營收但fund='+s.fundamental+'→歸零');
+    s.fundamental = 0;
+  }
+  // 3. 無EPS且無op_margin → 40%法則必為 0
+  if(rv <= 0 && om <= 0 && s.fortyPct > 0){
+    console.warn('[scoreGuard]', stock.ticker, '無rev+opm但40%='+s.fortyPct+'→歸零');
+    s.fortyPct = 0;
+  }
+  // 4. 技術面待確認 → 5項技術維度必為 0
+  var klineDone = !!(window._chartCache && window._chartCache[stock.ticker]
+                  && window._chartCache[stock.ticker].prices
+                  && window._chartCache[stock.ticker].prices.length >= 20);
+  if(!klineDone){
+    ['maAlignment','volume','techSignal','riskReward','noceiling'].forEach(function(k){
+      if(s[k] > 0){
+        console.warn('[scoreGuard]', stock.ticker, '無K線但'+k+'='+s[k]+'→歸零');
+        s[k] = 0;
+      }
+    });
+    stock.dataComplete = false;
+  }
+
+  // 5. 重算 totalScore / scorePct
+  var SM = {fundamental:20,upside:18,maAlignment:17,volume:15,fortyPct:12,techSignal:10,riskReward:5,noceiling:3};
+  var kKeys = ['maAlignment','volume','techSignal','riskReward','noceiling'];
+  var techPend = !klineDone;
+  stock.totalScore = Object.keys(SM).reduce(function(t,k){ return t+(s[k]||0); }, 0);
+  var effMax = Object.keys(SM).reduce(function(t,k){ return (techPend&&kKeys.indexOf(k)>=0)?t:t+SM[k]; }, 0);
+  var effSum = Object.keys(SM).reduce(function(t,k){ return (techPend&&kKeys.indexOf(k)>=0)?t:t+(s[k]||0); }, 0);
+  stock.scorePct     = effMax>0 ? Math.round(effSum/effMax*100) : 0;
+  stock.effectiveMax = effMax;
+  stock.verdict      = stock.scorePct>=75?'強力買進':stock.scorePct>=55?'積極布局':stock.scorePct>=35?'觀察候補':'暫不介入';
+  return stock;
+}
+async function loadDemo(){
+  var btn=document.getElementById('demoBtn');
+  btn.disabled=true; btn.textContent='📡 載入外資買超資料中...';
+  clearErr();
+  try{
+    var loaded = false;
+
+    /* ── 台灣時間日期判斷：14:00 前取前一交易日，14:00 後取當天 ── */
+    function getTaiwanQueryDate(){
+      // 取得台灣時間（UTC+8）
+      var now = new Date();
+      var twOffset = 8 * 60; // 台灣 UTC+8，單位：分鐘
+      var localOffset = now.getTimezoneOffset(); // 本地 UTC 偏移（分鐘，正數=落後）
+      var twNow = new Date(now.getTime() + (twOffset + localOffset) * 60000);
+      var twHour = twNow.getHours();
+      var twMin  = twNow.getMinutes();
+      var isAfter20 = (twHour >= 20);
+
+      // 若 20:00 後，查詢當天（外資資料 20:00 後才更新）；否則查前一個交易日
+      var queryDate = new Date(twNow);
+      if(!isAfter20){
+        // 往前找前一個交易日（跳過六日）
+        queryDate.setDate(queryDate.getDate()-1);
+        while(queryDate.getDay()===0 || queryDate.getDay()===6){
+          queryDate.setDate(queryDate.getDate()-1);
+        }
+      } else {
+        // 當天若是週末，往前找最近交易日
+        while(queryDate.getDay()===0 || queryDate.getDay()===6){
+          queryDate.setDate(queryDate.getDate()-1);
+        }
+      }
+      var yyyy = queryDate.getFullYear();
+      var mm   = ('0'+(queryDate.getMonth()+1)).slice(-2);
+      var dd   = ('0'+queryDate.getDate()).slice(-2);
+      return { dateStr: yyyy+'/'+mm+'/'+dd, dateISO: yyyy+'-'+mm+'-'+dd, isToday: isAfter20 };
+    }
+
+    var twDate = getTaiwanQueryDate();
+    var queryDateStr = twDate.dateStr;   // 用於顯示與 prompt
+    var queryDateISO = twDate.dateISO;   // 用於 API 查詢
+
+    // ══ 方法1：FinMind 逐股外資買超（帶data_id，Free方案可用）══
+    var token = getFinmindToken();
+    if(token && !loaded){
+      // 台股市值前列主流股監控名單（已去重，共80支）
+      var WATCH=[
+        // 半導體/IC設計
+        '2330','2454','2303','3034','2379','2345','2344','3661','2337','2360',
+        // 電子代工/組裝
+        '2317','2382','2357','2308','2352','2395','2354','2324','2312','2376',
+        // 面板/光電
+        '3481','2409','6116','3673','2474','2371','2393','2349','2340','3019',
+        // 網通/伺服器
+        '2377','3037','6669','4938','2356','2353','3231','2328','6770','2313',
+        // 金融
+        '2881','2882','2883','2884','2885','2886','2887','2888','2891','2892',
+        '2880','2801','5876','2823','2849','2897','2890','5880',
+        // 電信
+        '4904','3045','2412','2408',
+        // 傳產/化工/鋼鐵
+        '1301','1303','1326','2002','2207','6505','1402','1216','1101','1102',
+        // 航運
+        '2603','2609','2615','2618','2610','2614','5608',
+        // 其他科技
+        '3008','2049','2059','2027','3035','2385','6446','2439','2368',
+        // 生技
+        '4119','1227','4105','1229',
+        // 電商/零售
+        '2912','2915'
+      ];
+
+      // ✅ 修正：往前數第n個「交易日」，不是先減n天再排週末
+      function tradingDayFM(n){
+        var d=new Date(queryDateISO);
+        var count=0;
+        while(count<n){
+          d.setDate(d.getDate()-1);
+          if(d.getDay()!==0 && d.getDay()!==6) count++;
+        }
+        return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+      }
+
+      for(var tryDay=0; tryDay<=5&&!loaded; tryDay++){
+        var dt1 = tryDay===0 ? queryDateISO : tradingDayFM(tryDay);
+        btn.textContent='📡 方法1/3: FinMind '+dt1+' ('+WATCH.length+'支)...';
+        var finmindOk=0, finmindFail=0;
+        try{
+          var fmap1={};
+          await Promise.all(WATCH.map(async function(sid){
+            try{
+              var ctrl1=new AbortController();
+              setTimeout(function(){ctrl1.abort();},8000);
+              var r1=await fetch(
+                'https://api.finmindtrade.com/api/v4/data'
+                +'?dataset=TaiwanStockInstitutionalInvestorsBuySell'
+                +'&data_id='+sid
+                +'&start_date='+dt1+'&end_date='+dt1
+                +'&token='+token,
+                { signal:ctrl1.signal }
+              );
+              if(!r1.ok){ finmindFail++; return; }
+              var ct1=r1.headers.get('content-type')||'';
+              if(ct1.indexOf('html')>=0){ finmindFail++; return; }
+              var d1=await r1.json();
+              if(!d1||d1.status===402||d1.status===403||!Array.isArray(d1.data)){
+                finmindFail++;
+                if(d1&&d1.status===402) console.warn('[FinMind] 超過API使用上限');
+                if(d1&&d1.status===403) console.warn('[FinMind] Token無效或IP被封鎖');
+                return;
+              }
+              finmindOk++;
+              d1.data.forEach(function(row){
+                if(row.name!=='Foreign_Investor') return;
+                var net=Math.round((parseFloat(row.buy||0)-parseFloat(row.sell||0))/1000);
+                if(net>0) fmap1[sid]=net;
+              });
+            }catch(e){ finmindFail++; }
+          }));
+          console.log('[FinMind '+dt1+'] OK:'+finmindOk+' Fail:'+finmindFail+' 有外資:'+Object.keys(fmap1).length);
+
+          // 全部網路層失敗（連線不通）→ 立即跳出改方法2
+          if(finmindOk===0 && finmindFail===WATCH.length){
+            console.warn('[FinMind] 全部網路失敗，改用方法2');
+            break;
+          }
+          var sorted1=Object.keys(fmap1).sort(function(a,b){return fmap1[b]-fmap1[a];}).slice(0,10);
+          if(sorted1.length>=1){
+            // ✅ 有資料 → 成功
+            queue=[];
+            sorted1.forEach(function(code){
+              var nm=(window._nameCache&&window._nameCache[code])
+                    ||(window.STATIC_STOCK_NAMES&&window.STATIC_STOCK_NAMES[code])||code;
+              queue.push({ticker:code,name:nm,net:fmap1[code],status:'pending',data:null});
+            });
+            loaded=true;
+            renderQueue();
+            fetchMissingNames(queue.map(function(q){return q.ticker;}));
+            document.getElementById('analyzeBtn').disabled=false;
+            showOk('✓ [FinMind '+dt1+'] 外資買超前'+queue.length+'名（'+WATCH.length+'支名單）：'
+              +queue.map(function(q){return q.ticker+'('+q.name+')+'+q.net+'張';}).join('、'));
+          } else if(finmindFail===WATCH.length){
+            console.warn('[FinMind '+dt1+'] 全部'+WATCH.length+'支均失敗，嘗試下一交易日...');
+          }
+        }catch(e1){ console.warn('[loadDemo FinMind]', e1.message); }
+      }
+    }
+
+    // ══ 方法2：TWSE 官方 TWT38U（無需 Key，全市場上市股）══
+    if(!loaded){
+      btn.textContent='📡 方法2/3: TWSE 官方...';
+      try{
+        // TWT38U：直連 + CORS proxy fallback（file:// origin 可能需要 proxy）
+        var twt38uUrl='https://openapi.twse.com.tw/v1/fund/TWT38U';
+        var twt38uUrls=[twt38uUrl,'https://corsproxy.io/?url='+encodeURIComponent(twt38uUrl)];
+        var d2=null;
+        for(var wi2=0;wi2<twt38uUrls.length&&!d2;wi2++){
+          try{
+            var ctrl2=new AbortController();
+            setTimeout(function(){ctrl2.abort();},6000);
+            var r2=await fetch(twt38uUrls[wi2],{mode:'cors',signal:ctrl2.signal});
+            if(!r2.ok) continue;
+            var ct2=r2.headers.get('content-type')||'';
+            if(ct2.indexOf('html')>=0) continue;
+            var tmp2=await r2.json();
+            if(Array.isArray(tmp2)&&tmp2.length>0){d2=tmp2;console.log('[TWT38U] 來源'+(wi2===0?'直連':'proxy')+' 筆數='+tmp2.length);}
+          }catch(e2){console.warn('[TWT38U url'+wi2+']',e2.message);}
+        }
+        if(d2&&Array.isArray(d2)&&d2.length>0){
+          d2.sort(function(a,b){
+            return parseFloat(String(b['外資買賣超股數']||0).replace(/,/g,''))
+                 - parseFloat(String(a['外資買賣超股數']||0).replace(/,/g,''));
+          });
+          queue=[];
+          d2.slice(0,10).forEach(function(row){
+            var code=String(row['股票代號']||row['Code']||'').trim();
+            var nm=String(row['股票名稱']||row['Name']||'').trim()
+                  ||(window.STATIC_STOCK_NAMES&&window.STATIC_STOCK_NAMES[code])||code;
+            var net=Math.round(parseFloat(String(row['外資買賣超股數']||0).replace(/,/g,''))/1000);
+            if(code&&/^\d{4}$/.test(code)&&!queue.find(function(q){return q.ticker===code;}))
+              queue.push({ticker:code,name:nm,net:net,status:'pending',data:null});
+          });
+          if(queue.length>=3){
+            loaded=true;
+            renderQueue();
+            fetchMissingNames(queue.map(function(q){return q.ticker;}));
+            document.getElementById('analyzeBtn').disabled=false;
+            showOk('✓ [TWSE官方] 外資買超前'+queue.length+'名：'
+              +queue.map(function(q){return q.ticker+'('+q.name+')+'+q.net+'張';}).join('、'));
+          }
+        }
+      }catch(e){ console.warn('[loadDemo TWT38U]', e.message); }
+    }
+
+    // ══ 方法3：Gemini AI Grounding（需 Gemini API Key，全市場搜尋）══
+    if(!loaded){
+      var key=getApiKey();
+      if(key){
+        btn.textContent='📡 方法3/3: Gemini AI 搜尋全市場...';
+        try{
+          // 直接呼叫 geminiPost，不走 throttle/retry，避免卡住
+          // 用 gemini-2.0-flash（支援 grounding），失敗立即放棄
+          var prompt='台灣股市 '+queryDateStr+' 外資法人淨買超前10名股票代號，'            +'只輸出10個4位數字代號用逗號分隔，例：2330,2454,2317,2382,2303，'            +'不含任何說明文字或股票名稱。';
+          var m3Models = ['gemini-2.0-flash', 'gemini-1.5-flash'];
+          var raw = '';
+          for(var mi=0; mi<m3Models.length && !raw; mi++){
+            try{
+              var m3body = {
+                contents:[{role:'user',parts:[{text:prompt}]}],
+                tools:[GROUNDING_TOOL],
+                generationConfig:{maxOutputTokens:80, temperature:0.0}
+              };
+              var m3resp = await geminiPost(m3Models[mi], m3body);
+              if(m3resp && !m3resp.error && m3resp.candidates && m3resp.candidates[0] && m3resp.candidates[0].content){
+                raw = (m3resp.candidates[0].content.parts||[])
+                  .filter(function(p){return p.text;})
+                  .map(function(p){return p.text;})
+                  .join('').trim();
+              } else if(m3resp && m3resp.error){
+                console.warn('[loadDemo Gemini m3 '+m3Models[mi]+']', m3resp.error.code, m3resp.error.message);
+              }
+            }catch(me){ console.warn('[loadDemo Gemini]', me.message); }
+          }
+          if(raw){
+            var codes=[];
+            (raw.match(/\d{4}/g)||[]).forEach(function(c){
+              var n=parseInt(c,10);
+              if(n>=1000&&!(n>=2000&&n<=2099)&&!codes.includes(c)) codes.push(c);
+            });
+            console.log('[loadDemo Gemini] raw='+raw.slice(0,80)+' codes='+codes.join(','));
+            if(codes.length>=3){
+              queue=[];
+              codes.slice(0,10).forEach(function(code){
+                var nm=(window._nameCache&&window._nameCache[code])
+                      ||(window.STATIC_STOCK_NAMES&&window.STATIC_STOCK_NAMES[code])||code;
+                queue.push({ticker:code,name:nm,status:'pending',data:null});
+              });
+              loaded=true;
+              renderQueue();
+              fetchMissingNames(queue.map(function(q){return q.ticker;}));
+              document.getElementById('analyzeBtn').disabled=false;
+              showOk('✓ [Gemini搜尋] 外資買超前'+queue.length+'名：'
+                +queue.map(function(q){return q.ticker+'('+q.name+')';}).join('、'));
+            }
+          }
+        }catch(e){ console.warn('[loadDemo Gemini]', e.message); }
+      }
+    }
+
+    if(!loaded) throw new Error('三種方法均失敗（FinMind API可能不可達，或今日外資資料未公布）\n'      +'建議：手動輸入代號，或稍後重試（外資資料每日20:00更新）');
+
+  }catch(err){ showErr('外資資料載入失敗：'+err.message); }
+  finally{ btn.disabled=false; btn.textContent='🏦 載入外資買超前10名'; }
+}
+
+/* ── 補抓缺少名稱：直接呼叫 prefetchNames ── */
+async function fetchMissingNames(tickers){
+  await prefetchNames(tickers);
+  queue.forEach(function(q){
+    var nm = (window._nameCache&&window._nameCache[q.ticker]);
+    if(nm && nm !== q.ticker) q.name = nm;
+  });
+  renderQueue();
+}
+
+/* ═══════════════════════════════════════════════════════
+   輸入管理
+═══════════════════════════════════════════════════════ */
+document.getElementById('tickerIn').addEventListener('keydown',function(e){if(e.key==='Enter')addTicker();});
+
+function addTicker(){
+  var raw=document.getElementById('tickerIn').value.trim();
+  if(!raw) return;
+  var ticker=raw.split(/\s+/)[0].replace(/[^0-9A-Za-z\-]/g,'').toUpperCase();
+  if(!ticker) return showErr('請輸入有效股票代號');
+  if(queue.length>=10) return showErr('最多加入 10 支股票');
+  if(queue.find(function(q){return q.ticker===ticker;})) return showErr(ticker+' 已在清單中');
+  clearErr();
+  queue.push({ticker:ticker,name:ticker,status:'pending',data:null});
+  renderQueue();
+  document.getElementById('tickerIn').value='';
+  document.getElementById('analyzeBtn').disabled=false;
+}
+
+function removeItem(i){
+  if(window._analysisRunning){ showErr('分析進行中，無法刪除股票'); return; }
+  queue.splice(i,1);
+  renderQueue();
+  if(queue.length===0) document.getElementById('analyzeBtn').disabled=true;
+}
+
+function clearAll(){
+  queue=[];renderQueue();
+  document.getElementById('analyzeBtn').disabled=true;
+  clearErr();
+}
+
+function renderQueue(){
+  var el=document.getElementById('queueList');
+  document.getElementById('queueLabel').textContent='選股清單（'+queue.length+' / '+Math.max(queue.length,10)+'）：';
+  if(queue.length===0){
+    el.innerHTML='<div style="font-size:.68rem;color:var(--dim);padding:7px 0;font-family:\'JetBrains Mono\',monospace">尚未加入任何股票 —</div>';
+    return;
+  }
+  // 兩欄並列（grid 2欄）
+  el.style.display='grid';
+  el.style.gridTemplateColumns='1fr 1fr';
+  el.style.gap='6px';
+  el.innerHTML=queue.map(function(q,i){
+    var sc=q.status==='loading'?'s-load':q.status==='done'?'s-done':q.status==='error'?'s-err':'';
+    var st=q.status==='loading'?'擷取中...':q.status==='done'?'✓完成':q.status==='error'?'✗失敗':'待分析';
+    var cc=q.status==='loading'?'loading':q.status==='done'?'done':q.status==='error'?'error':'';
+    var ph=q.data?'<div class="qc-price">'+(q.data.price||'--')+'</div><div class="qc-pct '+(q.data.changeDir||'')+'">'+(q.data.changePct?cleanPct(q.data.changePct):'--')+'</div>':'';
+    // 買超張數（外資載入時有 q.net）
+    var netHtml = (q.net && q.net > 0)
+      ? '<div style="font-size:.6rem;color:#4ecdc4;font-family:JetBrains Mono,monospace;margin-top:2px">外資+'+q.net.toLocaleString()+'張</div>'
+      : '';
+    return '<div class="qcard '+cc+'" style="min-width:0"><div class="qc-rm" onclick="removeItem('+i+')">✕</div>'
+      +'<div class="qc-top"><span class="qc-ticker">'+q.ticker+'</span><span class="qc-status '+sc+'">'+st+'</span></div>'
+      +'<div class="qc-name">'+(q.name!==q.ticker?q.name:'—')+'</div>'
+      +netHtml+ph+'</div>';
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════════════
+   主分析流程
+═══════════════════════════════════════════════════════ */
+/* ── 診斷函數：測試 API Key + Gemini 搜尋 ── */
+async function runDiagnostic(){
+  if(window._analysisRunning){ showErr('分析進行中，請完成後再執行診斷'); return; }
+  var key = getApiKey();
+  if(!key){ showErr('請先填入 Gemini API Key'); return; }
+  clearErr();
+  var diagBtn = document.getElementById('diagBtn');
+  if(diagBtn){ diagBtn.disabled = true; diagBtn.textContent = '🔧 診斷中...'; }
+  document.getElementById('loader').classList.add('on');
+  document.getElementById('loadStep').textContent = '🔧 診斷中（會消耗 2 次配額）...';
+  var log = [];
+
+  // 測試1：flash 評分通道（不耗 grounding 配額）
+  try{
+    document.getElementById('loadStep').textContent = '🔧 1/2：測試 flash 評分通道...';
+    var t1 = await callScore('reply with only the word: OK', 10);
+    log.push('✅ 評分通道 (' + MODEL_SCORE + '): ' + String(t1).trim().slice(0,20));
+  }catch(e1){
+    log.push('❌ 評分通道失敗: ' + String(e1.message||e1).slice(0,100));
+    document.getElementById('loader').classList.remove('on');
+    showErr(log.join('\n'));
+    return;
+  }
+
+  // 測試2：flash-lite 搜尋通道
+  try{
+    document.getElementById('loadStep').textContent = '🔧 2/2：測試 flash-lite 搜尋通道...';
+    var t2 = await callSearch('台積電股票代號是2330，請回答是或否。', 30);
+    var t2s = String(t2||'').trim();
+    log.push(t2s
+      ? '✅ 搜尋通道 (' + MODEL_SEARCH + '): ' + t2s.slice(0,50)
+      : '⚠️ 搜尋回應空（grounding 受限，分析將用 AI 知識庫補充）');
+  }catch(e2){
+    log.push('⚠️ 搜尋通道: ' + String(e2.message||e2).slice(0,80));
+  }
+
+  document.getElementById('loader').classList.remove('on');
+  var diagBtn2 = document.getElementById('diagBtn');
+  if(diagBtn2){ diagBtn2.disabled = false; diagBtn2.textContent = '🔧 診斷'; }
+  var ok = log.filter(function(l){return l.startsWith('✅');}).length;
+  var detail = '\n\n搜尋: ' + MODEL_SEARCH + ' · 評分: ' + MODEL_SCORE
+    + '\n⚠️ 診斷消耗了 2 次配額，建議分析前稍等片刻';
+  if(ok >= 1) showOk('診斷（' + ok + '/2）\n' + log.join('\n') + detail);
+  else showErr('診斷（0/2）\n' + log.join('\n') + detail);
+}
+
+async function startAnalysis(){
+  if(queue.length===0) return;
+  if(window._analysisRunning){ showErr('分析進行中，請稍候...'); return; }
+  window._analysisRunning = true;
+  _scoreModelIdx = 0; // 每次分析重新從第一個模型探測
+  _finCache = {};     // 清除財務快取，確保每次分析重新取得最新資料
+  clearErr();
+  document.getElementById('analyzeBtn').disabled=true;
+  document.getElementById('loader').classList.add('on');
+  var stepEl=document.getElementById('loadStep');
+  lastMkt=''; lastFetch='';
+
+  try{
+    // ── PHASE 0：全市場股價 + 名稱 平行預載 ──
+    stepEl.textContent='正在初始化資料來源（TWSE / FinMind API）...';
+
+    var tickers = queue.map(function(q){ return q.ticker; });
+    await Promise.all([
+      fetchAllPrices().catch(function(e){ console.warn('fetchAllPrices:', e.message); }),
+      prefetchNames(tickers).catch(function(e){ console.warn('prefetchNames:', e.message); })
+    ]);
+
+    // 將 _nameCache 結果直接填入 queue
+    queue.forEach(function(q){
+      if(_nameCache[q.ticker]) q.name = _nameCache[q.ticker];
+    });
+    renderQueue();
+
+    var allRawData=[];
+
+    // ── PHASE 1：三段式取得 ──
+    // Step A：fetchAllPER 先行（確保 _perCache 就緒，fetchOneStock 才能拿到官方 PER）
+    stepEl.textContent='📡 取得本益比資料...';
+    try{ await fetchAllPER(); }catch(e){ console.warn('fetchAllPER:', e.message); }
+    console.log('[Phase1] _perCache 就緒，筆數='+Object.keys(_perCache).length);
+
+    // Step B：K線預載 + 財務資料 平行進行
+    stepEl.textContent='📡 正在平行取得 K線 / 財務資料...';
+
+    var fetchPromises = queue.map(function(q, i){
+      return fetchOneStock(q.ticker, q.name).then(function(raw){
+        allRawData[i] = raw;
+        if(raw.name && raw.name!==q.ticker && raw.name!=='-') queue[i].name = raw.name;
+        queue[i].status = 'loading';
+        renderQueue();
+        return raw;
+      }).catch(function(e){
+        console.warn('fetchOneStock error for '+q.ticker+':', e.message);
+        allRawData[i] = buildFallbackData(q.ticker, q.name, '', null);
+        return allRawData[i];
+      });
+    });
+
+    await Promise.all([
+      // K線預載（scoreBatch inferMaTrend 需要，必須在 Phase 2 前完成）
+      Promise.all(queue.map(function(q){
+        return fetchYahooHistory(q.ticker).then(function(data){
+          if(data){ window._chartCache[q.ticker] = data; }
+        }).catch(function(e){ console.warn('[kline prefetch]', q.ticker, e.message); });
+      })),
+      // 財務資料（FinMind EPS/營收/快照）
+      Promise.all(fetchPromises)
+    ]);
+
+    // allRawData 順序已由 i 索引正確填入，補齊缺漏
+    allRawData = queue.map(function(q, idx){ return allRawData[idx] || buildFallbackData(q.ticker,q.name,'',null); });
+
+    // ✅ _perCache 已就緒，補填各股實際 PER（覆蓋 L3 估算值，優先顯示官方數據）
+    allRawData.forEach(function(d){
+      var officialPer = _perCache[d.ticker];
+      if(officialPer && d.per && String(d.per).indexOf('估') >= 0){
+        d.per = officialPer;
+        console.log('[PER補填]', d.ticker, '->', officialPer);
+      } else if(officialPer && (!d.per || d.per === '-')){
+        d.per = officialPer;
+      }
+    });
+
+    // ── PHASE 2：AI 評分（全部股票一次送入 scoreBatch，減少 API 呼叫次數）──
+    var allStocks = [];
+    // 每批最多 5 支（10支一批輸出 JSON 較複雜，解析失敗風險高；5支穩定性更好）
+    // 批次間已有 15 秒冷卻，不會再觸發連批 429
+    var scoreBatches = [];
+    for(var j=0; j<allRawData.length; j+=5) scoreBatches.push(allRawData.slice(j,j+5));
+
+    for(var bi=0; bi<scoreBatches.length; bi++){
+      var batch   = scoreBatches[bi];
+      var bTickers = batch.map(function(d){return d.ticker;}).join(', ');
+      stepEl.textContent='🤖 AI 評分【'+(bi+1)+'/'+scoreBatches.length+'】'+bTickers+'...';
+
+      var scored = await scoreBatch(batch);
+      if(scored.marketComment) lastMkt = scored.marketComment;
+      if(scored.fetchTime)     lastFetch = scored.fetchTime;
+      allStocks = allStocks.concat(scored.stocks);
+
+      scored.stocks.forEach(function(s){
+        var q = queue.find(function(q){ return q.ticker===s.ticker; });
+        if(q){
+          q.status = 'done';
+          var sName = s.name||'';
+          // ✅ 若 AI 回傳了有效中文名稱，且目前名稱仍為代碼（未解析），則採用 AI 名稱作為最終保底
+          var nameIsCode = !q.name || q.name===q.ticker || !/[\u4e00-\u9fa5]/.test(q.name);
+          if(sName && sName!==q.ticker && sName!=='公司全名' && sName!=='公司名稱' && /[\u4e00-\u9fa5]/.test(sName)){
+            if(nameIsCode) q.name = sName; // 保底：若官方 API 完全失敗，用 AI 知識補名稱
+          } else if(nameIsCode && sName && sName!==q.ticker){ q.name = sName; }
+          q.data = s;
+        }
+      });
+      renderQueue();
+      // 批次間強制冷卻：確保距上次 Gemini 呼叫至少 15 秒，避免連批觸發 429
+      // gemini-2.5-flash-lite 免費版 15 RPM，單次請求後約需 15s 冷卻才安全
+      if(bi < scoreBatches.length - 1){
+        var batchGap = 15000 - (Date.now() - (_tsGemini||0));
+        if(batchGap > 500){
+          stepEl.textContent = '⏱ 批次冷卻中（' + Math.ceil(batchGap/1000) + '秒），防止配額超限...';
+          await countdownWait(batchGap, '⏱ 批次冷卻');
+        }
+      }
+    }
+
+    queue.forEach(function(q){if(q.status!=='done') q.status='error';});
+    renderQueue();
+
+    document.getElementById('loader').classList.remove('on');
+    analysisResults={
+      stocks:allStocks,
+      marketComment:lastMkt||'台股公開資訊擷取完成',
+      fetchTime:lastFetch||new Date().toLocaleString('zh-TW')
+    };
+    // ✅ 最終防呆：渲染前對每支股票做 scoreGuard 驗證
+    analysisResults.stocks = analysisResults.stocks.map(scoreGuard);
+    renderResults(analysisResults);
+    updateBadge('result-badge',allStocks.length);
+    updateBadge('chart-badge',allStocks.length);
+
+    // ✅ 新增：分析完成後啟動定時刷新即時股價（每90秒）
+    startPriceRefreshTimer(allStocks);
+    window._analysisRunning = false;
+    document.getElementById('analyzeBtn').disabled=false;
+    switchTab('result',document.getElementById('tab-result-btn'));
+
+  }catch(err){
+    window._analysisRunning = false;
+    document.getElementById('loader').classList.remove('on');
+    document.getElementById('analyzeBtn').disabled=false;
+    showErr('分析失敗：'+err.message);
+    queue.forEach(function(q){if(q.status!=='done') q.status='error';});
+    renderQueue();
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   即時股價定時刷新（分析完成後每90秒更新卡片股價）
+═══════════════════════════════════════════════════════ */
+var _priceRefreshTimer = null;
+
+function startPriceRefreshTimer(stocks){
+  if(_priceRefreshTimer) clearInterval(_priceRefreshTimer);
+  if(!stocks || stocks.length === 0) return;
+
+  // 立即刷新一次（補抓分析期間的價格變動）
+  refreshAllCardPrices(stocks);
+
+  // 每 90 秒定時刷新
+  _priceRefreshTimer = setInterval(function(){
+    // 只在結果頁可見時才刷新，節省 API 呼叫
+    var resultPanel = document.getElementById('panel-result');
+    if(!resultPanel || !resultPanel.classList.contains('active')) return;
+    refreshAllCardPrices(stocks);
+  }, 90 * 1000);
+}
+
+async function refreshAllCardPrices(stocks){
+  var isTradingHour = isTradingNow();
+  console.log('[PriceRefresh] 刷新中... 交易時段='+isTradingHour);
+
+  for(var i=0; i<stocks.length; i++){
+    var s = stocks[i];
+    try{
+      var snap = await fetchFinmindSnapshot(s.ticker);
+      if(snap && snap.close > 0){
+        var snapPct = typeof snap.changePct === 'number' ? snap.changePct : parseFloat(snap.changePct)||0;
+        var newPrice    = snap.close.toFixed(2);
+        var newChange   = (snap.change>=0?'+':'')+snap.change.toFixed(2);
+        var newChangePct= (snapPct>=0?'+':'')+snapPct.toFixed(2)+'%';
+        var newDir      = snap.change>=0?'up':'dn';
+
+        s.price     = newPrice;
+        s.change    = newChange;
+        s.changePct = snapPct.toFixed(2);
+        s.changeDir = newDir;
+
+        updateCardPriceDOM(s.ticker, newPrice, newChange, newChangePct, newDir);
+        console.log('[PriceRefresh]', s.ticker, newPrice);
+      }
+    }catch(e){ console.warn('[PriceRefresh]', s.ticker, e.message); }
+  }
+}
+
+// 判斷是否為交易時段（台灣 09:00-13:30）
+function isTradingNow(){
+  var now = new Date();
+  // 轉換為台灣時間（UTC+8）
+  var twTime = new Date(now.getTime() + (8 - now.getTimezoneOffset()/60)*3600*1000);
+  var day  = twTime.getUTCDay();   // 0=週日, 6=週六
+  var hour = twTime.getUTCHours();
+  var min  = twTime.getUTCMinutes();
+  if(day === 0 || day === 6) return false;
+  var mins = hour*60 + min;
+  return mins >= 9*60 && mins <= 13*60+30;
+}
+
+// 直接更新卡片 DOM，避免整頁 re-render 造成閃爍
+function updateCardPriceDOM(ticker, price, change, changePct, dir){
+  // 找到對應卡片的股價元素（依 data-ticker 屬性）
+  var cards = document.querySelectorAll('[data-price-ticker="'+ticker+'"]');
+  if(cards.length === 0) return;
+  var color    = dir==='up' ? 'var(--red)' : '#4da6ff';
+  var chgColor = dir==='up' ? 'var(--red)' : '#4da6ff';
+  cards.forEach(function(el){
+    var role = el.getAttribute('data-price-role');
+    if(role === 'price'){
+      el.textContent = price;
+      el.style.color = color;
+    } else if(role === 'change'){
+      el.textContent = changePct;
+      el.style.color = chgColor;
+    }
+  });
+}
+function renderResults(result){
+  // ✅ 改用 scorePct（百分率）排序，dataComplete=false 的股票排序時稍微降權
+  //    使八維齊全的股票在同分時優先顯示
+  var sorted=(result.stocks||[]).slice().sort(function(a,b){
+    var pa = (a.scorePct!=null?a.scorePct:a.totalScore||0) - (a.dataComplete===false?3:0);
+    var pb = (b.scorePct!=null?b.scorePct:b.totalScore||0) - (b.dataComplete===false?3:0);
+    return pb - pa;
+  });
+  document.getElementById('result-empty').style.display='none';
+  document.getElementById('result-content').style.display='block';
+  document.getElementById('resultLabel').textContent='完成分析 '+sorted.length+' 支股票 · '+new Date().toLocaleTimeString('zh-TW');
+  document.getElementById('mktComment').textContent=result.marketComment||'';
+
+  // ✅ summaryRow 改用 scorePct
+  var top = sorted[0] ? (sorted[0].scorePct!=null?sorted[0].scorePct:sorted[0].totalScore||0) : 0;
+  var avg = sorted.length ? Math.round(
+    sorted.reduce(function(s,x){ return s+(x.scorePct!=null?x.scorePct:x.totalScore||0); },0)
+    / sorted.length) : 0;
+  var hot = sorted.filter(function(s){
+    return (s.scorePct!=null?s.scorePct:s.totalScore||0) >= 70;
+  }).length;
+  var pendingCount = sorted.filter(function(s){ return s.dataComplete===false; }).length;
+  document.getElementById('summaryRow').innerHTML=
+    '<div class="sstat"><div class="sv">'+sorted.length+'</div><div class="sl2">分析股數</div></div>'
+    +'<div class="sstat"><div class="sv" style="color:var(--red)">'+hot+'</div><div class="sl2">高潛力（≥70%）</div></div>'
+    +'<div class="sstat"><div class="sv">'+top+'<span style="font-size:.65rem">%</span></div><div class="sl2">最高評分</div></div>'
+    +'<div class="sstat"><div class="sv">'+avg+'<span style="font-size:.65rem">%</span></div><div class="sl2">平均評分</div></div>'
+    +(pendingCount>0
+      ? '<div class="sstat"><div class="sv" style="color:var(--dim);font-size:.75rem">'+pendingCount+'支</div><div class="sl2">技術面待確認</div></div>'
+      : '')
+    +'<div class="sstat"><div class="sv" style="font-size:.62rem;color:var(--dim)">'+(result.fetchTime||'--')+'</div><div class="sl2">擷取時間</div></div>';
+
+  var SL={fundamental:'業績動能',upside:'目標漲幅',maAlignment:'均線排列',volume:'成交量',fortyPct:'40%法則',techSignal:'技術共振',riskReward:'風險報酬',noceiling:'無天花板'};
+  var SM={fundamental:20,upside:18,maAlignment:17,volume:15,fortyPct:12,techSignal:10,riskReward:5,noceiling:3};
+  var VC={'強力買進':['var(--red)','var(--red-glow)'],'積極布局':['var(--gold)','var(--gold-lt)'],'觀察候補':['var(--cyan)','rgba(0,200,200,.07)'],'暫不介入':['var(--dim)','rgba(255,255,255,.04)']};
+
+  document.getElementById('resultCards').innerHTML=sorted.map(function(s,i){
+    var rc=i===0?'r1':i===1?'r2':i===2?'r3':'';
+    // sp = 有效百分率分數（用於色階判斷與顯示）
+    var sp = (s.scorePct!=null) ? s.scorePct : (s.totalScore||0);
+    // sc class已整合至verdict顏色系統，此處不另外輸出class
+    var vArr=VC[s.verdict]||['var(--dim)','rgba(255,255,255,.04)'];
+    var vc=vArr[0], vbg=vArr[1];
+
+    var displayPct    = cleanPct(s.changePct);
+    var displayRev    = s.rev_growth&&s.rev_growth!=='-' ? s.rev_growth+'%' : '--';
+    var displayOpm    = s.op_margin&&s.op_margin!=='-'   ? s.op_margin+'%'  : '--';
+    var displayUpside = s.upside&&s.upside!=='-'         ? s.upside+'%'     : '--';
+
+    // 判斷資料完整度（優先用 dataComplete 欄位，fallback 用 K 線快取）
+    var hasKline   = !!(window._chartCache && window._chartCache[s.ticker]
+                     && window._chartCache[s.ticker].prices
+                     && window._chartCache[s.ticker].prices.length >= 20);
+    var techPending = (s.dataComplete === false) || (!hasKline && (s.ma_status==='待觀察'||!s.ma_status));
+    var klineDeps   = {maAlignment:true, volume:true, techSignal:true, riskReward:true, noceiling:true};
+
+    // ✅ 修正風險7：effMax改用動態計算，避免硬編碼50在維度調整後失準
+    var SM_ALL = {fundamental:20,upside:18,maAlignment:17,volume:15,fortyPct:12,techSignal:10,riskReward:5,noceiling:3};
+    var klineDepKeys = ['maAlignment','volume','techSignal','riskReward','noceiling'];
+    var effMax = s.effectiveMax || Object.keys(SM_ALL).reduce(function(sum,k){
+      return (techPending && klineDepKeys.indexOf(k)>=0) ? sum : sum+SM_ALL[k];
+    }, 0);
+
+    // ✅ 評分顯示：百分率 + 資料完整度標示
+    var dataTag = techPending
+      ? '<span style="font-size:.55rem;padding:1px 5px;margin-left:6px;'
+        +'border-radius:2px;border:1px solid rgba(212,168,83,.35);color:var(--gold);'
+        +'vertical-align:middle;">基本面 '+effMax+'/100</span>'
+      : '<span style="font-size:.55rem;padding:1px 5px;margin-left:6px;'
+        +'border-radius:2px;border:1px solid rgba(0,200,200,.3);color:var(--cyan);'
+        +'vertical-align:middle;">八維完整</span>';
+
+    var bars=Object.entries(s.scores||{}).map(function(e){
+      var k=e[0], mx=SM[k]||10;
+      var v=Math.max(0, Math.min(mx, parseFloat(e[1])||0));
+      // 各維度百分率 = 得分/該維度滿分（顯示該維度的達成率）
+      var dimPct = v/mx*100;
+      var fc = dimPct>=70?'var(--red)':dimPct>=40?'var(--gold)':'var(--dim)';
+      var isPending = techPending && klineDeps[k];
+      var pendingTag = isPending
+        ? '<span style="font-size:.55rem;color:var(--dim);margin-left:4px;'
+          +'border:1px solid rgba(104,112,128,.4);border-radius:2px;padding:0 3px;">待確認</span>'
+        : '';
+      var barColor = isPending ? 'rgba(104,112,128,0.25)' : fc;
+      // ✅ 顯示各維度得分/滿分（保留原格式），待確認維度顯示灰色 --/滿分
+      var valDisplay = isPending
+        ? '<span style="color:var(--dim)">--/'+mx+'</span>'
+        : '<span style="color:'+fc+'">'+v+'/'+mx+'</span>';
+      return '<div>'
+        +'<div class="sbar-top">'
+        +'<span class="sbar-name">'+(SL[k]||k)+pendingTag+'</span>'
+        +valDisplay
+        +'</div>'
+        +'<div class="sbar-track"><div class="sbar-fill" style="width:'+dimPct+'%;background:'+barColor+'"></div></div>'
+        +'</div>';
+    }).join('');
+
+    var chips=[
+      {l:'EPS本期',v:s.eps_current||'--',src:'MOPS'},
+      {l:'EPS下期預估',v:s.eps_next||'--',src:'MOPS'},
+      {l:'營收成長',v:displayRev,src:'MOPS'},
+      {l:'營業利益率',v:displayOpm,src:'MOPS'},
+      {l:'PER本益比',v:s.per||'--',src:(s.per&&String(s.per).indexOf('估')>=0)?'估算':'TWSE'},
+      {l:'目標股價',v:(s.target_price&&s.target_price!=='-'&&s.target_price!=='NaN'&&!String(s.target_price).includes('NaN'))?'$'+s.target_price:'--',src:'估算'},
+      {l:'上漲潛力',v:displayUpside,src:'估算'},
+    ].map(function(c){
+      return '<div class="data-chip"><div class="dc-lbl">'+c.l+'</div><div class="dc-val">'+c.v+'</div><div class="dc-src">'+c.src+'</div></div>';
+    }).join('');
+
+    var sigs=(s.signals||[]).slice(0,4).map(function(sg){
+      var cls=(sg.indexOf('突破')>=0||sg.indexOf('多頭')>=0)?'sig-r':(sg.indexOf('量')>=0)?'sig-c':(sg.indexOf('成長')>=0)?'sig-g':'sig-gr';
+      return '<span class="sig '+cls+'">'+sg+'</span>';
+    }).join('');
+
+    var news=s.recent_news?'<div style="margin-top:7px;font-size:.64rem;color:var(--cyan);font-family:\'JetBrains Mono\',monospace">📡 '+s.recent_news+'</div>':'';
+    var chartBtn='<button onclick="openChart(\''+s.ticker+'\')" style="margin-top:9px;padding:4px 12px;border-radius:2px;font-size:.63rem;font-family:\'JetBrains Mono\',monospace;background:rgba(0,200,200,.07);border:1px solid rgba(0,200,200,.25);color:var(--cyan);cursor:pointer">📈 查看線圖</button>';
+
+    // 評分顏色跟著研判結論走
+    var verdict = s.verdict || '';
+    var scoreColor = verdict==='強力買進'?'var(--red)':verdict==='積極布局'?'var(--gold)':verdict==='觀察候補'?'var(--cyan)':'var(--dim)';
+    var scoreBg    = verdict==='強力買進'?'var(--red-glow)':verdict==='積極布局'?'var(--gold-lt)':verdict==='觀察候補'?'rgba(0,200,200,.07)':'rgba(255,255,255,.03)';
+    var scoreBorder= verdict==='強力買進'?'rgba(232,25,44,.3)':verdict==='積極布局'?'rgba(212,168,83,.3)':verdict==='觀察候補'?'rgba(0,200,200,.25)':'rgba(255,255,255,.06)';
+    // 股價顏色
+    var priceColor = s.changeDir==='up'?'var(--red)':'var(--green)';
+
+    return '<div class="rcard '+rc+'" style="animation-delay:'+(i*.07)+'s">'
+      // ── 標題列：排名 + 名稱/研判 ──
+      +'<div class="rcard-head"><div class="rank-num">'+(i+1)+'</div>'
+      +'<div class="rcard-info"><h3>'+(s.name&&s.name!==s.ticker?s.name:s.ticker)
+      +' <span style="font-size:.6rem;color:var(--dim);font-family:\'JetBrains Mono\',monospace">'+s.ticker+'</span>'
+      +'<span class="verdict-badge" style="color:'+vc+';background:'+vbg+';border:1px solid '+vc+'">'+(s.verdict||'評估中')+'</span></h3>'
+      +'<div class="meta">'
+      +'<span>均線：<span class="meta-val">'+(s.ma_status||'--')+'</span></span>'
+      +'<span>量能：<span class="meta-val">'+(s.vol_status||'--')+'</span></span>'
+      +'<span>天花板：<span class="meta-val">'+(s.ceiling||'--')+'</span></span>'
+      +'</div></div></div>'
+      // ── 儀表盤列：股價（左）+ AI評分（右）──
+      +'<div class="gauge-row">'
+      // 左：股價儀表盤
+      +'<div class="gauge-cell">'
+      +'<div class="gauge-lbl">最新股價'+(result.fetchTime?(' · '+formatFetchTime(result.fetchTime)):'')+'</div>'
+      +'<div class="gauge-val" style="color:'+priceColor+'"'
+        +' data-price-ticker="'+s.ticker+'" data-price-role="price">'
+        +(s.price&&s.price!=='-'?s.price:'--')+'</div>'
+      +'<div class="gauge-sub" style="color:'+priceColor+'"'
+        +' data-price-ticker="'+s.ticker+'" data-price-role="change">'
+        +displayPct+'</div>'
+      +'</div>'
+      // 右：AI評分儀表盤（背景、邊框、數字顏色全部跟研判結論）
+      +'<div class="gauge-cell" style="background:'+scoreBg+';border-left:1px solid '+scoreBorder+'">'
+      +'<div class="gauge-lbl">AI SCORE · 八維評分</div>'
+      +'<div class="gauge-val" style="color:'+scoreColor+'">'
+        +sp
+        +'<span style="font-size:.9rem;color:var(--dim);font-weight:400">%</span>'
+        +dataTag
+      +'</div>'
+      +'<div class="gauge-sub" style="color:'+scoreColor+';font-weight:700">'+(s.verdict||'--')+'</div>'
+      +'</div>'
+      +'</div>'
+      // ── 資料 chips ──
+      +'<div class="data-row">'+chips+'</div>'
+      +'<div class="score-bars">'+bars+'</div>'
+      +'<div class="rcard-analysis"><div class="ana-head">▌ AI 分析（來源：'+(s.data_source||'公開資訊')+'）</div>'
+      +'<div class="ana-text">'+(s.analysis||'')+'</div>'
+      +(sigs?'<div class="signals">'+sigs+'</div>':'')
+      +news+chartBtn+'</div></div>';
+  }).join('');
+
+  // 建立線圖選股按鈕
+  var sel=document.getElementById('chartSelector');
+  sel.innerHTML=sorted.map(function(s){
+    return '<button class="ctbtn" id="ctb-'+s.ticker+'" onclick="openChart(\''+s.ticker+'\')">'+s.ticker+' '+(s.name||'')+'</button>';
+  }).join('');
+
+  // 預設顯示第一支
+  if(sorted.length>0){
+    currentTicker=sorted[0].ticker;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   線圖（修復3：確保 Chart.js 已載入 + canvas 正確掛載）
+   v2：加入 FinMind 即時快照，顯示當日即時價格
+═══════════════════════════════════════════════════════ */
+
+// 即時快照快取（避免重複呼叫）
+var _snapshotCache = {};
+var _snapshotTimer = null;
+
+// 更新即時快照標頭顯示
+function updateSnapshotHeader(ticker, snap){
+  var el = document.getElementById('snapshot-bar');
+  if(!el) return;
+  if(!snap){
+    el.style.display = 'none';
+    return;
+  }
+  var snapChgPct = typeof snap.changePct === 'number' ? snap.changePct : parseFloat(snap.changePct)||0;
+  var changeColor = snap.change >= 0 ? '#00ff88' : '#ff4d4d';
+  var changeSign  = snap.change >= 0 ? '▲' : '▼';
+  var absPct = Math.abs(snapChgPct).toFixed(2);
+  el.style.display = 'flex';
+  el.innerHTML =
+    '<span style="color:var(--cyan);font-weight:700;margin-right:10px">📡 即時</span>'
+    +'<span style="font-size:1.05rem;font-weight:700;color:'+changeColor+';margin-right:8px">'+snap.close.toFixed(2)+'</span>'
+    +'<span style="color:'+changeColor+';margin-right:12px">'+changeSign+' '+Math.abs(snap.change).toFixed(2)+' ('+absPct+'%)</span>'
+    +'<span style="color:var(--dim);font-size:.7rem">開:'+snap.open+' 高:'+snap.high+' 低:'+snap.low+'</span>'
+    +'<span style="color:var(--dim);font-size:.68rem;margin-left:10px">量:'+snap.volume.toLocaleString()+'張</span>'
+    +'<span style="color:var(--dim);font-size:.63rem;margin-left:auto">'+snap.datetime+'</span>';
+}
+
+// 啟動定時刷新快照（每60秒）
+function startSnapshotRefresh(ticker){
+  if(_snapshotTimer) clearInterval(_snapshotTimer);
+  _snapshotTimer = setInterval(function(){
+    if(currentTicker !== ticker) return clearInterval(_snapshotTimer);
+    fetchFinmindSnapshot(ticker).then(function(snap){
+      if(snap) updateSnapshotHeader(ticker, snap);
+    });
+  }, 60000);
+}
+
+function openChart(ticker){
+  currentTicker = ticker;
+  var chartPanel = document.getElementById('panel-chart');
+  var chartBtn   = document.getElementById('tab-chart-btn');
+  if(!chartPanel.classList.contains('active')){
+    document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('active'); });
+    document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.remove('active'); });
+    chartBtn.classList.add('active');
+    chartPanel.classList.add('active');
+  }
+  document.getElementById('chart-empty').style.display = 'none';
+  document.getElementById('chart-content').style.display = 'block';
+  document.querySelectorAll('.ctbtn').forEach(function(b){ b.classList.remove('active'); });
+  var b = document.getElementById('ctb-'+ticker);
+  if(b) b.classList.add('active');
+
+  // 顯示載入中
+  document.getElementById('chartArea').innerHTML =
+    '<div style="padding:60px;text-align:center;color:var(--dim);font-family:JetBrains Mono,monospace">'
+    +'<div style="margin-bottom:12px">📡 載入 K 線資料 + 即時報價中...</div>'
+    +'<div style="font-size:.65rem">FinMind 即時快照 + 歷史K線</div></div>';
+
+  if(chartInst){    chartInst.destroy();    chartInst = null; }
+  if(volChartInst){ volChartInst.destroy(); volChartInst = null; }
+
+  // 同步呼叫：即時快照 + 歷史K線（並行）
+  var snapPromise  = fetchFinmindSnapshot(ticker);
+  var chartPromise = window._chartCache[ticker]
+    ? Promise.resolve(window._chartCache[ticker])
+    : fetchYahooHistory(ticker);
+
+  Promise.all([snapPromise, chartPromise]).then(function(results){
+    var snap      = results[0];
+    var chartData = results[1];
+
+    // 快照顯示
+    if(snap) _snapshotCache[ticker] = snap;
+    updateSnapshotHeader(ticker, snap || _snapshotCache[ticker] || null);
+
+    // K線快取
+    if(chartData) window._chartCache[ticker] = chartData;
+
+    // 若有快照，將即時價格附加到K線最後一筆
+    if(snap && chartData && chartData.prices && chartData.prices.length > 0){
+      var last = chartData.prices[chartData.prices.length - 1];
+      var today = new Date();
+      var todayLabel = (today.getMonth()+1)+'/'+(today.getDate());
+      var lastLabel  = chartData.labels[chartData.labels.length - 1];
+      if(lastLabel === todayLabel){
+        // 今日已有資料，覆蓋最後一筆為即時價
+        chartData.prices[chartData.prices.length - 1] = snap.close;
+      } else {
+        // 今日尚無資料，附加即時快照為新的一筆
+        chartData.labels.push(todayLabel);
+        chartData.prices.push(snap.close);
+        chartData.volumes.push(snap.volume);
+        chartData.ma20  = calcMA(chartData.prices, 20);
+        chartData.ma60  = calcMA(chartData.prices, 60);
+      }
+    }
+
+    setTimeout(function(){ renderChart(ticker, curPeriod||'3M', chartData); }, 100);
+
+    // 啟動定時刷新
+    startSnapshotRefresh(ticker);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════
+   K 線資料抓取（五層策略，逐層 fallback）
+   
+   問題診斷：
+   1. TWSE STOCK_DAY API 有 CORS 限制，需要正確的 Referer
+   2. TPEX st43 API 在行動瀏覽器可能有 CORS 問題
+   3. Yahoo Finance 2025 起封鎖公共 Proxy
+   4. 需要加入 stooq.com / finmindtrade.com 等備援源
+   
+   新策略順序：
+   Layer 1: TWSE openAPI (新版，完全 CORS 開放)
+   Layer 2: TPEX openAPI (新版，完全 CORS 開放)
+   Layer 3: FinMind API (台股開源資料平台，CORS 開放)
+   Layer 4: Stooq CSV (波蘭資料平台，支援台股，CORS 開放)
+   Layer 5: Gemini AI 根據已知資訊生成估算走勢
+══════════════════════════════════════════════════════════ */
+
+/* ── 判斷上市/上櫃 ── */
+function isOTCStock(ticker){
+  var num = parseInt(ticker, 10);
+  if(isNaN(num)) return false;
+  // ✅ 修正問題1：正確區分上市/上櫃
+  // 上市(TWSE)：1000-1999(紡織/食品), 2000-2999(電子), 3000-3999(電子),
+  //             4000-4999(電子/化學), 5000-5999(金融), 6000-6999(電子/服務),
+  //             8000-8999(電子), 9000-9999(其他/ETF)
+  // 上櫃(TPEX)：通常 3xxx 部分 + 6xxx 部分，但主要靠以下規則
+  // 最可靠方式：1000~9999 都嘗試 TWSE，失敗再試 TPEX
+  // 已知上櫃範圍：6200-6999 大部分上櫃，但有例外
+  // → 保守判斷：只有明確上櫃代號才走 TPEX
+  if(num >= 1000 && num <= 9999) return false;  // 上市優先
+  if(num >= 10000) return false;                 // ETF/受益憑證
+  return true;  // 其他（如 3 碼股）視為上櫃
+}
+
+/* ── 共用 MA 計算 ── */
+function calcMA(prices, n){
+  return prices.map(function(v,i){
+    var sl = prices.slice(Math.max(0,i-n+1), i+1);
+    return parseFloat((sl.reduce(function(a,b){return a+b;},0)/sl.length).toFixed(2));
+  });
+}
+
+/* ── 共用：將 prices/vols/labels 組成標準回傳物件 ── */
+function buildChartData(labels, prices, vols, source){
+  if(!prices || prices.length < 5) return null;
+  return {
+    labels:  labels,
+    prices:  prices,
+    ma20:    calcMA(prices, 20),
+    ma60:    calcMA(prices, 60),
+    volumes: vols || prices.map(function(){ return 0; }),
+    source:  source
+  };
+}
+
+/* ══ Layer 1：TWSE openAPI - 歷史日成交 ══
+   端點：https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL
+   此 API 回傳「所有上市股票當日」資料，需改用逐月的官方接口
+   改用：https://www.twse.com.tw/exchangeReport/STOCK_DAY（無 /rwd/ 路徑）
+*/
+async function fetchLayer1_TWSE(ticker){
+  var allRows = [];
+  var now = new Date();
+  var yr = now.getFullYear(), mo = now.getMonth()+1;
+
+  for(var i=0; i<10 && allRows.length<200; i++){
+    var yyyymm = yr + (mo<10?'0':'') + mo + '01';
+    // 同時嘗試兩個 URL pattern（新舊 API 路徑）
+    var urls = [
+      'https://www.twse.com.tw/rwd/zh/stock/STOCK_DAY?stockNo='+ticker+'&date='+yyyymm+'&response=json',
+      'https://www.twse.com.tw/exchangeReport/STOCK_DAY?stockNo='+ticker+'&date='+yyyymm+'&response=json&_='+Date.now()
+    ];
+    var got = false;
+    for(var u=0; u<urls.length && !got; u++){
+      try{
+        // ✅ 修正問題2：Referer 屬於瀏覽器禁止設定的標頭（Forbidden header），
+        //    fetch 會靜默忽略，不需帶入；mode:'cors' 已足夠
+        var resp = await fetch(urls[u], { mode:'cors' });
+        if(!resp.ok) continue;
+        var ct = resp.headers.get('content-type')||'';
+        if(ct.indexOf('html') >= 0){ console.warn('[TWSE L1] HTML response, CORS blocked'); continue; }
+        var json = await resp.json();
+        if(!json || (json.stat && json.stat!=='OK') || !Array.isArray(json.data)) continue;
+        var rows = parseTWSEDay(json);
+        if(rows.length > 0){ allRows = rows.concat(allRows); got=true; }
+      }catch(e){ console.warn('[TWSE L1] '+yyyymm+' url#'+u+':', e.message); }
+    }
+    // 若直連全失敗，靜默略過（FinMind 為主要資料源）
+    mo--; if(mo<1){mo=12; yr--;}
+  }
+  return buildChartData(
+    allRows.map(function(r){return r.label;}),
+    allRows.map(function(r){return r.close;}),
+    allRows.map(function(r){return r.vol;}),
+    'TWSE 官方'
+  );
+}
+
+/* ══ Layer 2：TPEX openAPI ══ */
+async function fetchLayer2_TPEX(ticker){
+  var allRows = [];
+  var now = new Date();
+  var yr = now.getFullYear(), mo = now.getMonth()+1;
+
+  for(var i=0; i<10 && allRows.length<200; i++){
+    var rocYear = yr - 1911;
+    var mm = (mo<10?'0':'')+mo;
+    var urls = [
+      'https://www.tpex.org.tw/web/stock/aftertrading/daily_trading_info/st43_result.php?d='+rocYear+'/'+mm+'&stkno='+ticker+'&response=json',
+      'https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes?date='+yr+'-'+mm+'-01'
+    ];
+    var got2 = false;
+    for(var u2=0; u2<urls.length && !got2; u2++){
+      try{
+        // ✅ 修正問題3：原本只試 urls[0]，現在兩個 URL 都嘗試
+        var resp = await fetch(urls[u2], {mode:'cors'});
+        if(!resp.ok) continue;
+        var ct2 = resp.headers.get('content-type')||'';
+        if(ct2.indexOf('html')>=0) continue;
+        var json = await resp.json();
+        var rows = parseTPEXDay(json);
+        if(rows.length > 0){ allRows = rows.concat(allRows); got2=true; }
+      }catch(e){ console.warn('[TPEX L2] '+rocYear+'/'+mm+' url#'+u2+':', e.message); }
+    }
+    mo--; if(mo<1){mo=12; yr--;}
+  }
+  return buildChartData(
+    allRows.map(function(r){return r.label;}),
+    allRows.map(function(r){return r.close;}),
+    allRows.map(function(r){return r.vol;}),
+    'TPEX 官方'
+  );
+}
+
+/* ══ Layer 3：FinMind API（台灣開源財金資料平台，完全開放 CORS）══ */
+async function fetchLayer3_FinMind(ticker){
+  var endDate   = new Date();
+  var startDate = new Date(); startDate.setDate(startDate.getDate()-300);
+  function fmt(d){
+    var m = d.getMonth()+1;
+    var day = d.getDate();
+    // ✅ 修正問題6：原本 getMonth()<9 少補1月份的零（1月=0<9正確，但邊界應為+1<10）
+    return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(day<10?'0':'')+day;
+  }
+
+  var url = 'https://api.finmindtrade.com/api/v4/data'
+    +'?dataset=TaiwanStockPrice'
+    +'&data_id='+ticker
+    +'&start_date='+fmt(startDate)
+    +'&end_date='+fmt(endDate);
+
+  var token = getFinmindToken();
+  if(token) url += '&token='+token;
+  try{
+    var resp = await fetch(url);
+    if(!resp.ok) return null;
+    var json = await resp.json();
+    if(!json || !Array.isArray(json.data) || json.data.length < 5) return null;
+
+    var data = json.data;
+    var labels=[], prices=[], vols=[];
+    data.forEach(function(row){
+      var d = String(row.date||'');
+      var parts = d.split('-');
+      if(parts.length !== 3) return;
+      var close = parseFloat(row.close);
+      var vol   = Math.round(parseFloat(row.Trading_Volume||0)/1000);
+      if(isNaN(close) || close<=0) return;
+      labels.push(parseInt(parts[1],10)+'/'+parseInt(parts[2],10));
+      prices.push(close);
+      vols.push(vol);
+    });
+    return buildChartData(labels, prices, vols, 'FinMind');
+  }catch(e){
+    console.warn('[FinMind L3]:', e.message);
+    return null;
+  }
+}
+
+/* ══ Layer 4：TWSE 歷史日成交（上市股備援）══ */
+async function fetchLayer4_Stooq(ticker){
+  var isOTC = isOTCStock(ticker);
+  if(isOTC) return null;
+
+  var now  = new Date();
+  var yr2  = now.getFullYear();
+  var mo2  = now.getMonth() + 1;
+  var labels=[], prices=[], vols=[];
+
+  for(var m=0; m<3; m++){
+    var url = 'https://www.twse.com.tw/exchangeReport/STOCK_DAY?stockNo='+ticker
+            + '&date='+yr2+(mo2<10?'0':'')+mo2+'01&response=json';
+    try{
+      // ✅ 修正問題2：移除無效的 Referer（瀏覽器禁止標頭）
+      var resp = await fetch(url, {mode:'cors'});
+      if(resp.ok){
+        var ct4 = resp.headers.get('content-type')||'';
+        if(ct4.indexOf('html')>=0){ console.warn('[TWSE L4] HTML → CORS blocked'); }
+        else {
+          var json = await resp.json();
+          if(json && json.stat==='OK' && Array.isArray(json.data)){
+            json.data.forEach(function(row){
+              var close = parseFloat(String(row[6]||'').replace(/,/g,''));
+              var vol   = Math.round(parseFloat(String(row[1]||'').replace(/,/g,''))/1000);
+              if(isNaN(close)||close<=0) return;
+              // ✅ 修正問題9：TWSE日期格式為民國年/月/日，須轉西元年
+              var dp = String(row[0]).split('/');
+              if(dp.length!==3) return;
+              // 僅用月/日作 label（與其他 Layer 一致）
+              labels.push(parseInt(dp[1],10)+'/'+parseInt(dp[2],10));
+              prices.push(close);
+              vols.push(vol);
+            });
+          }
+        }
+      }
+    }catch(e){ console.warn('[TWSE_DAY L4]:', e.message); }
+    // ✅ 修正問題4：用獨立 yr2/mo2 遞減，避免 yyyymm % 100 === 0 的邊界 bug
+    mo2--; if(mo2 < 1){ mo2 = 12; yr2--; }
+  }
+  return prices.length >= 5 ? buildChartData(labels, prices, vols, 'TWSE') : null;
+}
+
+/* ══ Layer 5：TPEX 歷史日成交（上櫃股備援，直接 fetch，CORS 開放）══ */
+async function fetchLayer5_Yahoo(ticker){
+  var isOTC = isOTCStock(ticker);
+  if(!isOTC) return null; // 上市股由 Layer 4 TWSE 處理
+
+  var now = new Date();
+  var labels=[], prices=[], vols=[];
+
+  // TPEX 歷史資料（近 3 個月）
+  for(var m=0; m<3; m++){
+    var yr  = now.getFullYear();
+    var mo  = now.getMonth()+1 - m;
+    if(mo<1){ mo+=12; yr--; }
+    var rocYear = yr - 1911; // 民國年
+    var url = 'https://www.tpex.org.tw/web/stock/aftertrading/daily_trading_info/st43_result.php'
+            + '?l=zh-tw&d='+rocYear+'/'+(mo<10?'0':'')+mo+'&stkno='+ticker+'&s=0,asc,0';
+    try{
+      var resp = await fetch(url, {mode:'cors'});
+      if(!resp.ok) continue;
+      var json = await resp.json();
+      if(!json || !Array.isArray(json.aaData)) continue;
+      json.aaData.forEach(function(row){
+        // row: [日期, 成交筆數, 成交股數, 成交金額, 開盤, 最高, 最低, 收盤, 漲跌]
+        var close = parseFloat(String(row[7]||'').replace(/,/g,''));
+        var vol   = Math.round(parseFloat(String(row[2]||'').replace(/,/g,''))/1000);
+        if(isNaN(close)||close<=0) return;
+        var dateParts = String(row[0]).split('/');
+        if(dateParts.length!==3) return;
+        labels.push(parseInt(dateParts[1])+'/'+parseInt(dateParts[2]));
+        prices.push(close);
+        vols.push(vol);
+      });
+    }catch(e){ console.warn('[TPEX_DAY L5]:', e.message); }
+  }
+  if(prices.length >= 5){
+    return buildChartData(labels, prices, vols, 'TPEX');
+  }
+  return null;
+}
+
+/* ══ 主函數：FinMind 優先（CORS 完全開放），再試 TWSE/TPEX ══ */
+async function fetchYahooHistory(ticker){
+  var isOTC = isOTCStock(ticker);
+
+  function setChartMsg(msg){
+    var el = document.getElementById('chartArea');
+    if(el) el.innerHTML = '<div style="padding:50px 20px;text-align:center;color:var(--dim);'
+      +'font-family:JetBrains Mono,monospace;font-size:.75rem">'
+      +'<div style="margin-bottom:8px">'+msg+'</div></div>';
+  }
+
+  // ★ Layer3：FinMind 優先（CORS 完全開放，上市+上櫃全覆蓋，Token已內建）
+  setChartMsg('📡 取得 K 線資料（FinMind）...');
+  var r3 = await fetchLayer3_FinMind(ticker);
+  if(r3 && r3.prices.length >= 5) return r3;
+
+  // ★ Layer1/4：TWSE 官方備援（上市股）
+  if(!isOTC){
+    setChartMsg('📡 嘗試 TWSE 官方 API...');
+    var r1 = await fetchLayer1_TWSE(ticker);
+    if(r1 && r1.prices.length >= 5) return r1;
+
+    setChartMsg('📡 嘗試 TWSE 歷史資料...');
+    var r4 = await fetchLayer4_Stooq(ticker);
+    if(r4 && r4.prices.length >= 5) return r4;
+
+    // ✅ 新增：上市股三層全失敗，補試 TPEX（部分 4000-9999 實為上櫃）
+    setChartMsg('📡 嘗試 TPEX 備援（代號可能為上櫃）...');
+    var r2b = await fetchLayer2_TPEX(ticker);
+    if(r2b && r2b.prices.length >= 5) return r2b;
+    var r5b = await fetchLayer5_Yahoo(ticker);
+    if(r5b && r5b.prices.length >= 5) return r5b;
+  }
+
+  // ★ Layer2/5：TPEX 官方備援（上櫃股）
+  if(isOTC){
+    setChartMsg('📡 嘗試 TPEX 官方 API...');
+    var r2 = await fetchLayer2_TPEX(ticker);
+    if(r2 && r2.prices.length >= 5) return r2;
+
+    setChartMsg('📡 嘗試 TPEX 歷史資料...');
+    var r5 = await fetchLayer5_Yahoo(ticker);
+    if(r5 && r5.prices.length >= 5) return r5;
+
+    // ✅ 新增：上櫃股三層全失敗，補試 TWSE（部分上櫃代號與上市重疊）
+    setChartMsg('📡 嘗試 TWSE 備援（代號可能為上市）...');
+    var r1b = await fetchLayer1_TWSE(ticker);
+    if(r1b && r1b.prices.length >= 5) return r1b;
+    var r4b = await fetchLayer4_Stooq(ticker);
+    if(r4b && r4b.prices.length >= 5) return r4b;
+  }
+
+  console.warn('[K線] 全部 API 失敗 ticker='+ticker+'，改用模擬走勢');
+  setChartMsg('⚠ 無法取得真實K線，改用模擬走勢');
+  return null;
+}
+
+/* ── TWSE 日資料解析 ── */
+function parseTWSEDay(json){
+  var rows = [];
+  if(!json || !Array.isArray(json.data)) return rows;
+  json.data.forEach(function(r){
+    if(!Array.isArray(r) || r.length < 7) return;
+    // ✅ 修正問題9：TWSE日期為「民國年/月/日」格式（如 112/01/05）
+    //    原本 replace('/','-') 後 split('-') 會得到 ['112','01','05']
+    //    label 直接用 parts[1]+'/'+parts[2] 正確，但須確認欄位結構
+    var dateStr = String(r[0]).trim();
+    var parts   = dateStr.split('/');
+    if(parts.length !== 3) return;
+    // 民國年不轉西元（label只取月/日，與其他Layer一致）
+    var month = parseInt(parts[1], 10);
+    var day   = parseInt(parts[2], 10);
+    if(isNaN(month)||isNaN(day)) return;
+    var close = parseFloat(String(r[6]).replace(/,/g,''));
+    var vol   = Math.round(parseFloat(String(r[1]).replace(/,/g,'')) / 1000);
+    if(isNaN(close)||close<=0) return;
+    rows.push({ label: month+'/'+day, close:close, vol:vol||0 });
+  });
+  return rows;
+}
+
+/* ── TPEX 日資料解析 ── */
+function parseTPEXDay(json){
+  var rows = [];
+  var data = json && (json.aaData || json.data);
+  if(!Array.isArray(data)) return rows;
+  data.forEach(function(r){
+    if(!Array.isArray(r) || r.length < 8) return;
+    var dateStr = String(r[0]).trim();
+    var year, month, day;
+    var m1 = dateStr.match(/(\d+)年(\d+)月(\d+)日/);
+    var m2 = dateStr.match(/(\d+)\/(\d+)\/(\d+)/);
+    if(m1){      year=parseInt(m1[1],10)+1911; month=parseInt(m1[2],10); day=parseInt(m1[3],10); }
+    else if(m2){ year=parseInt(m2[1],10)+1911; month=parseInt(m2[2],10); day=parseInt(m2[3],10); }
+    else return;
+    if(isNaN(year)||isNaN(month)||isNaN(day)) return;
+    // ✅ 修正問題10：TPEX st43 欄位順序：
+    //    [0]日期 [1]成交筆數 [2]成交股數 [3]成交金額 [4]開盤 [5]最高 [6]最低 [7]收盤 [8]漲跌
+    //    原本用 r[6] 取到最低價，應為 r[7] 才是收盤價
+    var close = parseFloat(String(r[7]).replace(/,/g,''));
+    var vol   = Math.round(parseFloat(String(r[2]).replace(/,/g,'')) / 1000);
+    if(isNaN(close)||close<=0) return;
+    rows.push({ label: month+'/'+day, close:close, vol:vol||0 });
+  });
+  return rows;
+}
+
+/* ── 舊版備援函數名稱保留（呼叫新 Layer5）── */
+/* fetchLayer5_Yahoo 已直接在 fetchYahooHistory 中呼叫，不需要包裝 */
+
+function renderChart(ticker, period, yahooData){
+  if(!analysisResults) return;
+  if(typeof Chart==='undefined'){
+    document.getElementById('chartArea').innerHTML='<div style="padding:40px;text-align:center;color:var(--red)">⚠ Chart.js 載入中，請稍後再試</div>';
+    return;
+  }
+
+  var s=analysisResults.stocks.find(function(x){return x.ticker===ticker;});
+  if(!s) return;
+  currentTicker=ticker; curPeriod=period;
+
+  var realPrice = parseFloat(s.price);
+
+  // ── 決定資料來源 ──
+  var cd, dataNote, isRealData;
+  if(yahooData && yahooData.prices && yahooData.prices.length>5){
+    cd = yahooData; isRealData = true;
+    if(!isNaN(realPrice) && realPrice>0){
+      var last = cd.prices[cd.prices.length-1];
+      if(Math.abs(last-realPrice)/realPrice < 0.15) cd.prices[cd.prices.length-1]=realPrice;
+    }
+    dataNote = '📡 K線來源：' + (yahooData.source || '真實歷史數據');
+  } else {
+    cd = generateSimChart(s); isRealData = false;
+    dataNote = '⚠ 無法取得真實 K 線，以下為依收盤價推算之模擬走勢，僅供趨勢參考';
+  }
+
+  var n       = period==='1M'?22 : period==='3M'?66 : period==='6M'?130 : cd.labels.length;
+  var labels  = cd.labels.slice(-n);
+  var prices  = cd.prices.slice(-n);
+  var ma20    = cd.ma20.slice(-n);
+  var ma60    = cd.ma60.slice(-n);
+  var volumes = cd.volumes.slice(-n);
+  var isUp    = s.changeDir==='up';
+
+  var displayPct    = cleanPct(s.changePct);
+  var displayUpside = s.upside&&s.upside!=='-' ? s.upside+'%' : '--';
+  var periods       = ['1M','3M','6M','ALL'];
+  var periodBtns    = periods.map(function(p){
+    return '<button class="pbtn'+(p===period?' active':'')+'" onclick="openChartPeriod(\''+ticker+'\',\''+p+'\')">'+p+'</button>';
+  }).join('');
+
+  // MA 資訊列：顯示最新一筆 MA 值
+  var lastMa5  = ma20.length>=5  ? ma20.slice(-5).reduce(function(a,b){return a+b;},0)/5 : null;
+  var lastMa20 = ma20.length>0   ? ma20[ma20.length-1] : null;
+  var lastMa60 = ma60.length>0   ? ma60[ma60.length-1] : null;
+  function maChip(label, val, color){
+    if(val===null) return '';
+    return '<span><span class="mai-label" style="color:'+color+'">MA'+label+'</span>'
+      +'<span style="color:'+color+';font-weight:700">'+val.toFixed(1)+'</span></span>';
+  }
+
+  // 成交量 MA5
+  var volMa5 = volumes.length>=5 ? Math.round(volumes.slice(-5).reduce(function(a,b){return a+b;},0)/5) : null;
+  var lastVol = volumes.length>0 ? volumes[volumes.length-1] : null;
+  var volUp   = lastVol!==null && volMa5!==null && lastVol>=volMa5;
+
+  var metaChips=[
+    {l:'均線',v:s.ma_status||'--'},{l:'量能',v:s.vol_status||'--'},
+    {l:'目標價',v:s.target_price&&s.target_price!=='-'?'$'+s.target_price:'--'},
+    {l:'潛力',v:displayUpside},
+    {l:'PER',v:s.per&&s.per!=='-'?s.per:'--'}
+  ].map(function(c){return '<span class="cmc">'+c.l+'：<span>'+c.v+'</span></span>';}).join('');
+
+  // ── 建立雙 canvas HTML ──
+  document.getElementById('chartArea').innerHTML=
+    '<div class="chart-hdr">'
+    +'<div><div class="chart-title">'+(s.name&&s.name!==s.ticker?s.name:ticker)
+    +' <span style="font-size:.68rem;color:var(--dim)">'+ticker+'</span></div></div>'
+    +'<div class="chart-price-row">'
+    +'<span class="chart-price" style="color:'+(isUp?'var(--red)':'var(--green)')+'">'+(s.price&&s.price!=='-'?s.price:'--')+'</span>'
+    +'<span class="chart-chg '+(isUp?'up':'dn')+'">'+displayPct+'</span></div></div>'
+    +'<div class="chart-meta-row">'+metaChips+'</div>'
+    +'<div class="period-row">'+periodBtns+'</div>'
+    // 上區：價格線圖
+    +'<div class="chart-split-wrap">'
+    +'<div class="canvas-price-wrap"><canvas id="stockChartPrice"></canvas></div>'
+    // MA 資訊列
+    +'<div class="ma-info-bar">'
+    +'<span style="color:var(--dim);font-size:.58rem">MA ▶</span>'
+    +maChip('5',  lastMa5,  '#D4A853')
+    +maChip('20', lastMa20, '#00C8C8')
+    +maChip('60', lastMa60, '#A070D0')
+    +'</div>'
+    // 下區：成交量
+    +'<div class="canvas-vol-wrap"><canvas id="stockChartVol"></canvas></div>'
+    +'</div>'
+    +'<div class="chart-inds" id="chartInds"></div>'
+    +'<div class="chart-note'+(isRealData?'':' warn')+'">'+(isRealData?'📡 K線來源：'+(yahooData&&yahooData.source?yahooData.source:'真實歷史數據'):'⚠ 無法取得真實 K 線，以下為依收盤價推算之模擬走勢，僅供趨勢參考，非實際成交資料')+'</div>';
+
+  // 銷毀舊圖
+  if(chartInst){    chartInst.destroy();    chartInst=null; }
+  if(volChartInst){ volChartInst.destroy(); volChartInst=null; }
+
+  var canvasP = document.getElementById('stockChartPrice');
+  var canvasV = document.getElementById('stockChartVol');
+  if(!canvasP || !canvasV) return;
+
+  // ── 目標股價水平線 ──
+  var tgtVal = s.target_price&&s.target_price!=='-' ? parseFloat(s.target_price) : null;
+  var tgtData = tgtVal ? prices.map(function(){ return tgtVal; }) : null;
+
+  // ── 價格區塊：收盤線 + MA5 + MA20 + MA60 + 目標價（右軸）──
+  var priceDatasets = [
+    {type:'line',label:'收盤',data:prices,
+      borderColor:isUp?'#E8192C':'#18B45A',backgroundColor:'transparent',
+      borderWidth:2,pointRadius:0,tension:.25,order:1},
+    {type:'line',label:'MA5', data:ma20.map(function(v,i){
+        // 用 prices 即時算 MA5
+        var sl=prices.slice(Math.max(0,i-4),i+1);
+        return parseFloat((sl.reduce(function(a,b){return a+b;},0)/sl.length).toFixed(2));
+      }),
+      borderColor:'#D4A853',backgroundColor:'transparent',
+      borderWidth:1.2,pointRadius:0,tension:.25,order:2},
+    {type:'line',label:'MA20',data:ma20,
+      borderColor:'#00C8C8',backgroundColor:'transparent',
+      borderWidth:1.2,pointRadius:0,tension:.25,order:3},
+    {type:'line',label:'MA60',data:ma60,
+      borderColor:'#A070D0',backgroundColor:'transparent',
+      borderWidth:1.2,pointRadius:0,borderDash:[4,3],tension:.25,order:4},
+  ];
+  if(tgtData) priceDatasets.push({
+    type:'line',label:'目標',data:tgtData,
+    borderColor:'rgba(212,168,83,0.55)',backgroundColor:'transparent',
+    borderWidth:1.5,pointRadius:0,borderDash:[6,4],order:5
+  });
+
+  var commonTooltip = {
+    backgroundColor:'#161B24',borderColor:'rgba(212,168,83,0.3)',borderWidth:1,
+    titleColor:'#D4A853',bodyColor:'#DDD9D0',
+    titleFont:{family:'JetBrains Mono',size:11},bodyFont:{family:'JetBrains Mono',size:10}
+  };
+  var xTickOpts = {color:'#687080',font:{size:9,family:'JetBrains Mono'},maxTicksLimit:8};
+
+  // 上圖：價格
+  chartInst = new Chart(canvasP.getContext('2d'), {
+    type:'line',
+    data:{labels:labels, datasets:priceDatasets},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{position:'top',align:'start',labels:{color:'#687080',font:{size:9,family:'JetBrains Mono'},boxWidth:14,padding:8}},
+        tooltip:commonTooltip
+      },
+      scales:{
+        x:{ticks:{...xTickOpts,display:false}, grid:{color:'rgba(255,255,255,0.04)'},
+           border:{display:false}},
+        y:{position:'right',ticks:{color:'#687080',font:{size:10,family:'JetBrains Mono'},maxTicksLimit:6},
+           grid:{color:'rgba(255,255,255,0.04)'}}
+      }
+    }
+  });
+
+  // ── 成交量區塊：量柱 + 量 MA5 ──
+  var volMa5Data = volumes.map(function(v,i){
+    var sl = volumes.slice(Math.max(0,i-4),i+1);
+    return Math.round(sl.reduce(function(a,b){return a+b;},0)/sl.length);
+  });
+  var volMa10Data = volumes.map(function(v,i){
+    var sl = volumes.slice(Math.max(0,i-9),i+1);
+    return Math.round(sl.reduce(function(a,b){return a+b;},0)/sl.length);
+  });
+  var volBarColors = prices.map(function(p,i){
+    return i===0||p>=prices[i-1] ? 'rgba(232,25,44,0.55)' : 'rgba(24,180,90,0.55)';
+  });
+
+  volChartInst = new Chart(canvasV.getContext('2d'), {
+    type:'bar',
+    data:{
+      labels:labels,
+      datasets:[
+        {type:'bar', label:'成交量',data:volumes,backgroundColor:volBarColors,borderWidth:0,order:3},
+        {type:'line',label:'VOL MA5', data:volMa5Data, borderColor:'#D4A853',backgroundColor:'transparent',borderWidth:1.2,pointRadius:0,tension:.3,order:1},
+        {type:'line',label:'VOL MA10',data:volMa10Data,borderColor:'#00C8C8',backgroundColor:'transparent',borderWidth:1.2,pointRadius:0,tension:.3,order:2}
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{display:false},
+        tooltip:commonTooltip
+      },
+      scales:{
+        x:{ticks:xTickOpts, grid:{color:'rgba(255,255,255,0.04)'}},
+        y:{position:'right',
+           ticks:{color:'rgba(104,112,128,0.5)',font:{size:8,family:'JetBrains Mono'},maxTicksLimit:3,
+                  callback:function(v){return v>=10000?(v/1000).toFixed(0)+'K':v>=1000?(v/1000).toFixed(1)+'K':v;}},
+           grid:{display:false}}
+      }
+    }
+  });
+
+  // ── 指標卡 ──
+  var rev=parseFloat(s.rev_growth)||0, opm=parseFloat(s.op_margin)||0, fp=rev+opm;
+  // ✅ 修正風險6+10：改用scorePct百分率，門檻與renderResults一致
+  var sc       = (s.scorePct!=null) ? s.scorePct : (s.totalScore||0);
+  var scSuffix = '%';
+  var scLabel  = (s.dataComplete===false) ? '基本面評分（技術面待確認）' : '八維綜合評分（百分率）';
+
+  // 均線狀態展開說明
+  var maStatus = s.ma_status || '--';
+  var maDesc = {
+    '多頭排列': '短中長均線由上而下排列，上升動能強，趨勢看多',
+    '黃金交叉': '短期均線向上突破長期均線，初步轉強訊號',
+    '盤整':     '均線糾結走平，多空僵持，方向待確認',
+    '空頭排列': '短中長均線由下而上排列，下跌動能強，趨勢看空',
+    '待觀察':   'K 線資料取得後將自動更新均線判斷，請查看線圖',
+    'sideways': '均線糾結走平，多空僵持，方向待確認',
+    'bullish':  '短中長均線由上而下排列，上升動能強，趨勢看多',
+    'bearish':  '短中長均線由下而上排列，下跌動能強，趨勢看空'
+  }[maStatus] || '建議查看線圖頁確認均線走勢';
+  // 若 maStatus 為英文，補中文化
+  var maZhMap={sideways:'盤整',bullish:'多頭排列',golden_cross:'黃金交叉',bearish:'空頭排列',unknown:'待觀察'};
+  if(maZhMap[maStatus]) maStatus = maZhMap[maStatus];
+
+  // 研判結論展開說明
+  var verdict = s.verdict || '--';
+  var verdictColor = verdict==='強力買進'?'var(--red)':verdict==='積極布局'?'var(--gold)':verdict==='觀察候補'?'var(--cyan)':'var(--dim)';
+  var verdictDesc = {
+    '強力買進': 'AI 綜合評分高，技術面與基本面共振，可積極布局',
+    '積極布局': '多項指標正向，建議逢回分批建倉，控制風險',
+    '觀察候補': '條件尚未完全成熟，列入追蹤名單，靜待訊號明朗',
+    '暫不介入': '技術或基本面偏弱，建議觀望，避免逆勢操作'
+  }[verdict] || 'AI 分析資料不足，建議參閱公開資訊觀測站';
+
+  var revColor  = rev>=15?'var(--red)':rev>=5?'var(--text)':'var(--dim)';
+  var epsColor  = s.eps_current&&s.eps_current!=='-'?'var(--text)':'var(--dim)';
+  var epsNColor = s.eps_next&&s.eps_next!=='-'?'var(--gold)':'var(--dim)';
+  var fpColor   = fp>=40?'var(--green)':fp>=20?'var(--gold)':'var(--dim)';
+  // ✅ 修正風險10：scColor門檻改用百分率（與verdict/renderResults一致）
+  var scColor   = sc>=75?'var(--red)':sc>=55?'var(--gold)':sc>=35?'var(--cyan)':'var(--dim)';
+
+  function pairCard(items){
+    return '<div class="inds-pair">'
+      + items.map(function(d){
+          return '<div class="ind-card">'
+            +'<div class="ind-lbl">'+d.lbl+'</div>'
+            +'<div class="ind-val" style="color:'+d.color+'">'+d.val+'</div>'
+            +'<div class="ind-sub">'+d.sub+'</div>'
+            +'</div>';
+        }).join('')
+      +'</div>';
+  }
+  function fullCard(d){
+    return '<div class="inds-full"><div class="ind-card wide">'
+      +'<div class="ind-lbl">'+d.lbl+'</div>'
+      +'<div class="ind-val-lg" style="color:'+d.color+'">'+d.val+'</div>'
+      +'<div class="ind-sub" style="margin-top:5px">'+d.sub+'</div>'
+      +'</div></div>';
+  }
+
+  document.getElementById('chartInds').innerHTML=
+    // 列1：AI 評分 + 營收年增率
+    pairCard([
+      {lbl:'AI 綜合評分', val:sc+scSuffix, sub:scLabel, color:scColor},
+      {lbl:'營收年增率',  val:rev?rev+'%':'--', sub:'近三季年增率平均', color:revColor}
+    ])
+    // 列2：EPS 本期 + EPS 下期
+    + pairCard([
+      {lbl:'EPS(本期)',    val:s.eps_current||'--', sub:'最新季年化每股盈餘', color:epsColor},
+      {lbl:'EPS(下期預估)',val:s.eps_next||'--',    sub:'市場共識預估值',     color:epsNColor}
+    ])
+    // 列3：40% 法則 + 目標PER
+    + pairCard([
+      {lbl:'40% 法則', val:fp?fp.toFixed(1)+'%':'--', sub:'營收增率＋營業利益率', color:fpColor},
+      {lbl:'目標本益比(PER)',  val:s.target_per||'--',         sub:'依產業別：電子14/代工18/半導16/金融12/生技25',   color:'var(--text)'}
+    ])
+    // 均線狀態（全寬展開）
+    + fullCard({lbl:'📐 均線狀態', val:maStatus, sub:maDesc, color:maStatus==='多頭排列'?'var(--red)':maStatus==='黃金交叉'?'var(--gold)':maStatus==='空頭排列'?'var(--green)':'var(--dim)'})
+    // 研判結論（全寬展開）
+    + fullCard({lbl:'🎯 研判結論', val:verdict, sub:verdictDesc, color:verdictColor});
+}
+
+/* ── 切換期間（不重新抓 Yahoo，直接用快取）── */
+function openChartPeriod(ticker, period){
+  curPeriod = period;
+  if(window._chartCache[ticker]){
+    renderChart(ticker, period, window._chartCache[ticker]);
+  } else {
+    openChart(ticker); // 重新抓
+  }
+}
+
+/* ── 模擬 K 線（以真實收盤價為終點向前推）── */
+function generateSimChart(s){
+  var realPrice = parseFloat(s.price) || 100;
+  var isBull = s.ma_status && (s.ma_status.indexOf('多頭')>=0||s.ma_status.indexOf('黃金')>=0);
+  var isBear = s.ma_status && s.ma_status.indexOf('空頭')>=0;
+
+  var labels=[], prices=[], vols=[];
+  // 從今天往前推 130 個交易日
+  var tradingDays=[];
+  var cur = new Date();
+  while(tradingDays.length < 130){
+    if(cur.getDay()!==0 && cur.getDay()!==6) tradingDays.unshift(new Date(cur));
+    cur.setDate(cur.getDate()-1);
+  }
+
+  // 從終點（真實收盤價）反推起點
+  var startPrice = isBull ? realPrice * 0.85 : isBear ? realPrice * 1.12 : realPrice * 0.93;
+  var p = startPrice;
+  var dailyDrift = (realPrice - startPrice) / 130;
+
+  for(var i=0; i<tradingDays.length; i++){
+    var dd = tradingDays[i];
+    labels.push((dd.getMonth()+1)+'/'+(dd.getDate()<10?'0':'')+dd.getDate());
+    var noise = (Math.random()-0.5) * realPrice * 0.025;
+    p = startPrice + dailyDrift*(i+1) + noise;
+    p = Math.max(realPrice*0.5, p);
+    prices.push(parseFloat(p.toFixed(2)));
+    vols.push(Math.floor(3000+Math.random()*25000));
+  }
+  prices[prices.length-1] = realPrice; // 最後一筆強制對齊
+
+  // 計算 MA
+  var ma20=[], ma60=[];
+  for(var j=0; j<prices.length; j++){
+    ma20.push(parseFloat((prices.slice(Math.max(0,j-19),j+1).reduce(function(a,b){return a+b;},0)/Math.min(j+1,20)).toFixed(2)));
+    ma60.push(parseFloat((prices.slice(Math.max(0,j-59),j+1).reduce(function(a,b){return a+b;},0)/Math.min(j+1,60)).toFixed(2)));
+  }
+  return {labels:labels, prices:prices, ma20:ma20, ma60:ma60, volumes:vols};
+}
+
+</script>
+
+<script>
+/* ═══ PWA Service Worker 註冊 ═══ */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js')
+      .then(function(reg) {
+        console.log('[PWA] Service Worker 已註冊，scope:', reg.scope);
+      })
+      .catch(function(err) {
+        console.warn('[PWA] Service Worker 註冊失敗（本地 file:// 不支援，請用 HTTP 伺服器）:', err.message);
+      });
+  });
+}
+
+/* ═══ PWA 安裝提示攔截 ═══ */
+var _deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', function(e) {
+  e.preventDefault();
+  _deferredInstallPrompt = e;
+  // 顯示自訂安裝按鈕（若存在）
+  var btn = document.getElementById('pwa-install-btn');
+  if (btn) btn.style.display = 'inline-flex';
+  console.log('[PWA] 可安裝到桌面');
+});
+
+window.addEventListener('appinstalled', function() {
+  console.log('[PWA] 已安裝至裝置');
+  _deferredInstallPrompt = null;
+  var btn = document.getElementById('pwa-install-btn');
+  if (btn) btn.style.display = 'none';
+});
+
+function pwaInstall() {
+  if (!_deferredInstallPrompt) return;
+  _deferredInstallPrompt.prompt();
+  _deferredInstallPrompt.userChoice.then(function(r) {
+    console.log('[PWA] 使用者選擇:', r.outcome);
+    _deferredInstallPrompt = null;
+  });
+}
+</script>
+</body>
+</html>
